@@ -88,6 +88,7 @@ rk new                   wizard; flags skip steps, --yes takes every default
 rk init tenantb          folders + git + registry + claude-projects/claude-web definitions (--default)
 rk template build java   docker build -> sbx template load -> offer to recreate users
 rk recreate [name]       sbx env rm + sbx env run, for changes that only apply at creation
+rk shell [name]          login shell in a running sandbox (sbx exec -it <name> bash -il)
 rk rm [name]             remove the sandbox (fine if it never existed), then offer to delete the definition
 rk ls | tenants | plan | create | exec | which <path>
 ```

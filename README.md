@@ -47,8 +47,24 @@ more than one account, or an account outside the tenant's `identities`, is refus
 
 ```
 go install ./cmd/rk      # into ~/go/bin
+rk setup                 # from the repo: symlinks kits/* into ~/.sbx/kits
 rk doctor
 ```
+
+## Kits
+
+`kits/` holds the shared kits. `rk setup` symlinks each one into `~/.sbx/kits`:
+
+| Kit | What it does |
+|---|---|
+| `claude-home` | CLAUDE.md, settings (model, permission mode, status line), the comment-cleanup skill |
+| `claude-history` | keeps Claude conversations across `rk recreate` |
+| `open-network` | allows all outbound traffic, for web research |
+
+The repository is the source of truth, and edits here apply directly through the
+links. Recreate sandboxes to pick them up. `rk setup` asks before replacing a kit
+folder that differs from the repository, or a link that points somewhere else.
+`rk doctor` reports broken links.
 
 ## Use
 

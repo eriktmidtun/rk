@@ -406,7 +406,7 @@ func resolveKits(names []string, available []core.Kit, kind core.Kind) ([]string
 
 var (
 	doneMark  = lipgloss.NewStyle().Foreground(lipgloss.Color("2")).Render("✓")
-	doneLabel = lipgloss.NewStyle().Faint(true).Width(11)
+	doneLabel = lipgloss.NewStyle().Faint(true)
 	doneValue = lipgloss.NewStyle().Bold(true)
 )
 
@@ -421,7 +421,7 @@ func existingSandboxes() map[string]bool {
 }
 
 func done(label, value string) {
-	fmt.Println(doneMark, doneLabel.Render(label), doneValue.Render(value))
+	fmt.Println(doneMark, doneLabel.Render(fmt.Sprintf("%-11s", label)), doneValue.Render(value))
 }
 
 func orNone(s string) string {

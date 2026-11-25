@@ -270,6 +270,11 @@ func doctorCmd() *cobra.Command {
 					report(err == nil, fmt.Sprintf("%s: %s exists", r.Tenant, core.CollapseHome(p, a.home)))
 				}
 			}
+			broken := core.BrokenKitLinks(core.SharedKitsDir(a.home))
+			report(len(broken) == 0, "no broken kit links in ~/.sbx/kits")
+			for _, b := range broken {
+				fmt.Println("      " + b + " (run rk setup from the rk repository)")
+			}
 			report(len(a.problems) == 0, fmt.Sprintf("%d valid definition(s)", len(a.defs)))
 			for _, p := range a.problems {
 				fmt.Println("     ", p)

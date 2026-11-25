@@ -1,0 +1,45 @@
+# syntax=docker/sandbox-kit:3
+#
+# Volumes belong to the sandbox name and outlive deleting the sandbox, so
+# removing and recreating a sandbox under the same name reattaches them.
+# ~/.claude as a whole is not a volume: sbx rewrites settings.json, CLAUDE.md,
+# the skills mount and the credentials file in it on every create.
+# history.jsonl (typed-prompt history) is a single file and cannot be a volume.
+schemaVersion: "3"
+displayName: Claude History
+description: >-
+  Keeps Claude Code conversations, todos, edit checkpoints and plans across
+  removing and recreating a sandbox with the same name.
+
+kind: mixin
+version: "1.0.0"
+provides: ["claude-history@1.0.0"]
+requires: ["claude"]
+
+capabilities:
+  - type: com.docker.sandbox/volume@1
+    config:
+      path: /home/agent/.claude/projects
+      mode: "0755"
+  - type: com.docker.sandbox/volume@1
+    config:
+      path: /home/agent/.claude/todos
+      mode: "0755"
+  - type: com.docker.sandbox/volume@1
+    config:
+      path: /home/agent/.claude/file-history
+      mode: "0755"
+  - type: com.docker.sandbox/volume@1
+    config:
+      path: /home/agent/.claude/plans
+      mode: "0755"
+
+  # Volume roots are only SHOULD-be agent-writable in the spec.
+  - type: com.docker.sandbox/lifecycle@1
+    config:
+      install:
+        - command: |
+            cd /home/agent/.claude
+            chown agent:agent projects todos file-history plans
+          user: "0"
+          description: Make the history volumes agent-owned

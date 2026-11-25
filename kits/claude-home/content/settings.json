@@ -1,0 +1,15 @@
+{
+  "editorMode": "vim",
+  "statusLine": {
+    "type": "command",
+    "command": "bash /usr/local/share/claude-home/statusline.sh",
+    "refreshInterval": 60
+  },
+  "enabledPlugins": {
+    "mattpocock-skills@claude-plugins-official": true
+  },
+  "model": "opus",
+  "permissions": {
+    "defaultMode": "auto"
+  }
+}

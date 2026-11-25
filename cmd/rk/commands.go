@@ -270,6 +270,9 @@ func doctorCmd() *cobra.Command {
 					report(err == nil, fmt.Sprintf("%s: %s exists", r.Tenant, core.CollapseHome(p, a.home)))
 				}
 			}
+			if secrets := existingSecrets(); secrets != nil && len(core.ListIdentities(a.reg, a.home)) > 0 {
+				report(!secrets["anthropic"], "no global anthropic secret (it sends a second auth header next to an identity's; remove it with sbx secret rm anthropic)")
+			}
 			broken := core.BrokenKitLinks(core.SharedKitsDir(a.home))
 			report(len(broken) == 0, "no broken kit links in ~/.sbx/kits")
 			for _, b := range broken {

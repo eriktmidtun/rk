@@ -21,7 +21,6 @@ It's a thin wrapper around `sbx env`: definitions are plain `sbxenv.yaml` files,
 
 ```yaml
 default: acme
-identityKits: ~/identity-kits
 tenants:
   - name: acme
     projects: ~/projects
@@ -37,11 +36,24 @@ The `default` tenant's sandbox names need no suffix, and it is used when the cur
 
 ## Claude accounts
 
-Identity kits (one per Claude account) live in `identityKits`. `rk new` offers the
-accounts that are allowed for the tenant and have an `sbx secret`. If there are none,
-the sandbox logs in from inside. If there are any, picking one is mandatory, because a
-login inside one sandbox would replace the login for all of them. A definition with
-more than one account, or an account outside the tenant's `identities`, is refused.
+Each Claude account is an identity kit in `~/.sbx/identities/<name>/` (set
+`identityKits` in `~/.rk.yaml` to use another folder). The kit pins Claude in the
+sandbox to one subscription, and the token lives in sbx's secret store under the
+same name.
+
+```
+rk identity create work                 # paste the token from claude setup-token
+rk identity create work --setup-token   # run setup-token here and capture the token
+rk identity ls                          # domain, secret stored, which definitions use it
+rk identity rm work                     # kit and secret; refused while a definition uses it
+```
+
+`rk new` offers the accounts that are allowed for the tenant and have an `sbx secret`.
+If there are none, the sandbox logs in from inside. If there are any, picking one is
+mandatory, because a login inside one sandbox would replace the login for all of them.
+A definition with more than one account, or an account outside the tenant's
+`identities`, is refused. `rk doctor` warns about a global `anthropic` secret, which
+would send a second auth header next to the identity's.
 
 ## Install
 

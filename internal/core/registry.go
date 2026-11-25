@@ -32,7 +32,7 @@ type Registry struct {
 
 func (reg *Registry) IdentityKitsDir(home string) string {
 	if reg.IdentityKits == "" {
-		return ""
+		return filepath.Join(home, ".sbx", "identities")
 	}
 	return ExpandHome(reg.IdentityKits, home)
 }

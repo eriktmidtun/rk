@@ -1,0 +1,150 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"syscall"
+
+	"github.com/charmbracelet/huh"
+	"github.com/spf13/cobra"
+
+	"rk/internal/core"
+)
+
+type app struct {
+	home     string
+	reg      *core.Registry
+	defs     []core.Definition
+	problems []error
+}
+
+func load() (*app, error) {
+	home := os.Getenv("RK_HOME")
+	if home == "" {
+		h, err := os.UserHomeDir()
+		if err != nil {
+			return nil, err
+		}
+		home = h
+	}
+	reg, err := core.LoadRegistry(home)
+	if err != nil {
+		return nil, err
+	}
+	defs, problems := core.Scan(reg, home)
+	return &app{home: home, reg: reg, defs: defs, problems: problems}, nil
+}
+
+func (a *app) contextRoot() *core.Root {
+	if r := a.cwdRoot(); r != nil {
+		return r
+	}
+	return a.reg.DefaultRoot()
+}
+
+func (a *app) cwdRoot() *core.Root {
+	cwd, err := os.Getwd()
+	if err != nil {
+		return nil
+	}
+	return a.reg.RootForPath(cwd, a.home)
+}
+
+func (a *app) warnProblems() {
+	for _, p := range a.problems {
+		fmt.Fprintln(os.Stderr, "warning:", p)
+	}
+}
+
+func (a *app) resolve(name string, all bool) (*core.Definition, error) {
+	if name != "" {
+		if d := core.Find(a.defs, name); d != nil {
+			return d, nil
+		}
+		a.warnProblems()
+		return nil, fmt.Errorf("no valid definition named %q (see rk ls / rk doctor)", name)
+	}
+	return a.pick(all)
+}
+
+func (a *app) pick(all bool) (*core.Definition, error) {
+	candidates := a.defs
+	title := "Sandbox"
+	if root := a.cwdRoot(); root != nil && !all {
+		candidates = core.ForTenant(a.defs, root.Tenant)
+		title = "Sandbox (" + root.Tenant + ", --all for every tenant)"
+	}
+	candidates = append([]core.Definition(nil), candidates...)
+	core.LoadUsage(a.home).Sort(candidates)
+	if len(candidates) == 0 {
+		a.warnProblems()
+		return nil, errors.New("no sandbox definitions found; create one with rk new or rk init")
+	}
+	var opts []huh.Option[int]
+	for i, d := range candidates {
+		label := d.Name
+		if d.Workspace != "" {
+			label += "  " + core.CollapseHome(d.Workspace, a.home)
+		} else {
+			label += "  (no workspace)"
+		}
+		opts = append(opts, huh.NewOption(label, i))
+	}
+	var choice int
+	err := huh.NewForm(huh.NewGroup(
+		huh.NewSelect[int]().Title(title).Options(opts...).Filtering(true).Value(&choice),
+	)).WithOutput(os.Stderr).Run()
+	if err != nil {
+		return nil, err
+	}
+	return &candidates[choice], nil
+}
+
+func execve(name string, args ...string) error {
+	path, err := exec.LookPath(name)
+	if err != nil {
+		return err
+	}
+	return syscall.Exec(path, append([]string{name}, args...), os.Environ())
+}
+
+func runAttached(name string, args ...string) error {
+	cmd := exec.Command(name, args...)
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
+	return cmd.Run()
+}
+
+func main() {
+	root := &cobra.Command{
+		Use:           "rk",
+		Short:         "Open and manage Docker Sandboxes defined in per-tenant sbxenv.yaml folders",
+		SilenceUsage:  true,
+		SilenceErrors: true,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if len(args) > 0 && (args[0] == "-h" || args[0] == "--help") {
+				return cmd.Help()
+			}
+			return envCommand("run", args)
+		},
+		Args:               cobra.ArbitraryArgs,
+		ValidArgsFunction:  completeSandboxes,
+		DisableFlagParsing: true,
+	}
+	root.AddCommand(
+		envCmd("run", "Create the sandbox if needed and attach (sbx env run)"),
+		envCmd("plan", "Show what sbx env run would change"),
+		envCmd("create", "Create the sandbox without attaching"),
+		rmCmd(),
+		envCmd("exec", "Run a command in the sandbox: rk exec <name> -- <cmd>"),
+		editCmd(), lsCmd(), pickCmd(), whichCmd(), newCmd(), initCmd(), tenantsCmd(), doctorCmd(), templateCmd(), recreateCmd(),
+	)
+	if err := root.Execute(); err != nil {
+		if errors.Is(err, huh.ErrUserAborted) {
+			os.Exit(130)
+		}
+		fmt.Fprintln(os.Stderr, "rk:", err)
+		os.Exit(1)
+	}
+}

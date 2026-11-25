@@ -1,0 +1,446 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+
+	"github.com/charmbracelet/huh"
+	"github.com/charmbracelet/lipgloss"
+	"github.com/spf13/cobra"
+
+	"rk/internal/core"
+)
+
+type newOpts struct {
+	tenant, kind, name, path, template, agent, identity string
+	kits                                                []string
+	yes                                                 bool
+}
+
+func ask(fields ...huh.Field) error {
+	return huh.NewForm(huh.NewGroup(fields...)).Run()
+}
+
+func newCmd() *cobra.Command {
+	var o newOpts
+	c := &cobra.Command{
+		Use:   "new",
+		Short: "Wizard for a new sandbox definition (every step prefilled, Enter accepts)",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			a, err := load()
+			if err != nil {
+				return err
+			}
+			return a.newWizard(o, cmd.Flags().Changed)
+		},
+	}
+	f := c.Flags()
+	f.StringVar(&o.tenant, "tenant", "", "tenant from ~/"+core.RegistryFile)
+	f.StringVar(&o.kind, "kind", "", "workspace or web")
+	f.StringVar(&o.name, "name", "", "sandbox name")
+	f.StringVar(&o.path, "path", "", "workspace folder (workspace kind)")
+	f.StringSliceVar(&o.kits, "kit", nil, "kit name or path (repeatable)")
+	f.StringVar(&o.template, "template", "", "template name, or none")
+	f.StringVar(&o.identity, "identity", "", "Claude account (identity kit name)")
+	f.StringVar(&o.agent, "agent", "claude", "agent")
+	f.BoolVarP(&o.yes, "yes", "y", false, "accept every default without prompting")
+	_ = c.RegisterFlagCompletionFunc("tenant", completeTenants)
+	_ = c.RegisterFlagCompletionFunc("identity", completeIdentities)
+	_ = c.RegisterFlagCompletionFunc("kind", cobra.FixedCompletions([]string{"workspace", "web"}, cobra.ShellCompDirectiveNoFileComp))
+	return c
+}
+
+func (a *app) newWizard(o newOpts, given func(string) bool) error {
+	prompt := func(flag string) bool { return !o.yes && !given(flag) }
+
+	root, err := a.chooseRoot(o.tenant, prompt("tenant"))
+	if err != nil {
+		return err
+	}
+
+	done("Tenant", root.Tenant)
+
+	kind := core.Kind(o.kind)
+	if kind == "" {
+		kind = core.KindWorkspace
+	}
+	if prompt("kind") {
+		if err := ask(huh.NewSelect[core.Kind]().Title("Kind").Options(
+			huh.NewOption("workspace: mounts a projects folder", core.KindWorkspace),
+			huh.NewOption("web: no workspace, open network", core.KindWeb),
+		).Value(&kind)); err != nil {
+			return err
+		}
+	}
+	if kind != core.KindWorkspace && kind != core.KindWeb {
+		return fmt.Errorf("unknown kind %q", kind)
+	}
+	done("Kind", string(kind))
+
+	spec := core.DefaultSpec(kind, *root, a.home)
+	spec.Agent = o.agent
+	spec.Cmd = a.reg.Cmd
+
+	if kind == core.KindWorkspace {
+		ws, err := a.chooseWorkspace(*root, o.path, prompt("path"))
+		if err != nil {
+			return err
+		}
+		spec.Workspace = ws
+		done("Workspace", core.CollapseHome(ws, a.home))
+		spec.Name = core.SuggestName(*root, ws, a.home)
+	}
+
+	if o.name != "" {
+		spec.Name = o.name
+	}
+	validName := func(n string) error {
+		if err := core.ValidateName(n, *root); err != nil {
+			return err
+		}
+		if core.Find(a.defs, n) != nil || core.DefinitionExists(filepath.Join(root.SbxDir(a.home), n)) {
+			return fmt.Errorf("%s already exists", n)
+		}
+		return nil
+	}
+	existing := existingSandboxes()
+	clash := func(n string) string {
+		var msgs []string
+		if d := core.Find(a.defs, n); d != nil {
+			msgs = append(msgs, "✗ a definition named "+n+" already exists in "+core.CollapseHome(d.Dir, a.home))
+		} else if dir := filepath.Join(root.SbxDir(a.home), n); core.DefinitionExists(dir) {
+			msgs = append(msgs, "✗ "+core.CollapseHome(dir, a.home)+" already exists")
+		}
+		if existing[n] {
+			msgs = append(msgs, "⚠ a sandbox named "+n+" already exists in sbx (sbx ls)")
+		}
+		if len(msgs) == 0 {
+			return ""
+		}
+		return warnStyle.Render(strings.Join(msgs, "\n"))
+	}
+	if prompt("name") {
+		if err := ask(huh.NewInput().Title("Name").Value(&spec.Name).
+			Description(clash(spec.Name)).
+			DescriptionFunc(func() string { return clash(spec.Name) }, &spec.Name).
+			Validate(validName)); err != nil {
+			return err
+		}
+	}
+	if err := validName(spec.Name); err != nil {
+		return err
+	}
+	spec.Dir = filepath.Join(root.SbxDir(a.home), spec.Name)
+	done("Name", spec.Name)
+	if w := clash(spec.Name); w != "" {
+		fmt.Println("  " + w)
+	}
+
+	available := core.AvailableKits(*root, a.home)
+	spec.Kits, err = resolveKits(o.kits, available, kind)
+	if err != nil {
+		return err
+	}
+	if prompt("kit") && len(available) > 0 {
+		selected := map[string]bool{}
+		for _, k := range spec.Kits {
+			selected[k] = true
+		}
+		var opts []huh.Option[string]
+		for _, k := range available {
+			opts = append(opts, huh.NewOption(k.Label(), k.Path).Selected(selected[k.Path]))
+		}
+		if err := ask(huh.NewMultiSelect[string]().Title("Kits").Options(opts...).Value(&spec.Kits)); err != nil {
+			return err
+		}
+	}
+
+	done("Kits", kitNames(spec.Kits))
+
+	id, err := a.chooseIdentity(*root, o.identity, prompt("identity"))
+	if err != nil {
+		return err
+	}
+	if id != nil {
+		spec.Kits = append(spec.Kits, id.Path)
+		done("Account", id.Name)
+	} else {
+		done("Account", "log in inside the sandbox")
+	}
+
+	templates := core.AvailableTemplates(root, a.home)
+	if o.template != "" && o.template != "none" {
+		t := core.FindTemplate(templates, o.template)
+		if t == nil {
+			return fmt.Errorf("no template named %q", o.template)
+		}
+		spec.Template = t.Ref
+	}
+	if prompt("template") && len(templates) > 0 {
+		opts := []huh.Option[string]{huh.NewOption("none", "")}
+		for _, t := range templates {
+			opts = append(opts, huh.NewOption(t.Name+"  "+t.Ref, t.Ref))
+		}
+		if err := ask(huh.NewSelect[string]().Title("Template").Options(opts...).Value(&spec.Template)); err != nil {
+			return err
+		}
+	}
+
+	done("Template", orNone(spec.Template))
+
+	if prompt("agent") {
+		if err := ask(huh.NewInput().Title("Agent").Value(&spec.Agent)); err != nil {
+			return err
+		}
+	}
+
+	done("Agent", spec.Agent)
+
+	data, err := core.Render(spec, a.home)
+	if err != nil {
+		return err
+	}
+	action := "create"
+	if !o.yes {
+		fmt.Printf("\n%s\n%s\n", core.CollapseHome(filepath.Join(spec.Dir, core.EnvFile), a.home), indent(string(data)))
+		if err := ask(huh.NewSelect[string]().Title("Write this definition?").Options(
+			huh.NewOption("Create", "create"),
+			huh.NewOption("Create and edit in nvim", "edit"),
+			huh.NewOption("Abort", "abort"),
+		).Value(&action)); err != nil {
+			return err
+		}
+	}
+	if action == "abort" {
+		return huh.ErrUserAborted
+	}
+	if err := core.WriteDefinition(spec, a.home); err != nil {
+		return err
+	}
+	fmt.Printf("created %s, start it with: rk run %s\n", core.CollapseHome(spec.Dir, a.home), spec.Name)
+	if action == "edit" {
+		return execve("nvim", filepath.Join(spec.Dir, core.EnvFile))
+	}
+	return nil
+}
+
+const otherPath = "\x00other"
+
+func (a *app) chooseWorkspace(root core.Root, given string, interactive bool) (string, error) {
+	projects := root.ProjectsDir(a.home)
+	validate := func(p string) error {
+		abs := core.ExpandHome(strings.TrimSpace(p), a.home)
+		if !filepath.IsAbs(abs) {
+			abs = filepath.Join(projects, abs)
+		}
+		if !core.IsWithin(abs, projects) {
+			return fmt.Errorf("must be inside %s", root.Projects)
+		}
+		if st, err := os.Stat(abs); err != nil || !st.IsDir() {
+			return fmt.Errorf("%s is not a folder", core.CollapseHome(abs, a.home))
+		}
+		return nil
+	}
+	resolve := func(p string) string {
+		abs := core.ExpandHome(strings.TrimSpace(p), a.home)
+		if !filepath.IsAbs(abs) {
+			abs = filepath.Join(projects, abs)
+		}
+		return filepath.Clean(abs)
+	}
+	if given != "" {
+		if err := validate(given); err != nil {
+			return "", err
+		}
+		return resolve(given), nil
+	}
+	choices := core.WorkspaceChoices(root, a.home)
+	if !interactive {
+		return projects, nil
+	}
+
+	cwd, _ := os.Getwd()
+	choice := core.PreselectWorkspace(choices, cwd)
+	var opts []huh.Option[string]
+	for _, c := range choices {
+		label := filepath.Base(c.Path)
+		switch {
+		case c.All:
+			label = core.CollapseHome(c.Path, a.home) + "  (whole projects folder)"
+		case c.Git:
+			label += "  git"
+		}
+		opts = append(opts, huh.NewOption(label, c.Path))
+	}
+	opts = append(opts, huh.NewOption("Other path…", otherPath))
+	if err := ask(huh.NewSelect[string]().
+		Title("Workspace").
+		Description("Mounted read-write into the sandbox. Type to filter.").
+		Options(opts...).
+		Filtering(true).
+		Height(min(len(opts)+2, 15)).
+		Value(&choice)); err != nil {
+		return "", err
+	}
+	if choice != otherPath {
+		return choice, nil
+	}
+
+	path := core.CollapseHome(projects, a.home) + "/"
+	if err := ask(huh.NewInput().
+		Title("Workspace path").
+		Description("Inside " + root.Projects + "; relative paths start there.").
+		Value(&path).
+		Validate(validate)); err != nil {
+		return "", err
+	}
+	return resolve(path), nil
+}
+
+func existingSecrets() map[string]bool {
+	out, err := exec.Command("sbx", "secret", "ls").Output()
+	if err != nil {
+		return nil
+	}
+	return core.ParseSecretNames(string(out))
+}
+
+func (a *app) chooseIdentity(root core.Root, given string, interactive bool) (*core.Identity, error) {
+	all := core.ListIdentities(a.reg, a.home)
+	selectable := core.SelectableIdentities(root, all, existingSecrets())
+	if given != "" {
+		id := core.FindIdentity(selectable, given)
+		if id == nil {
+			return nil, fmt.Errorf("Claude account %q is not available for %s (it must be allowed and have an sbx secret)", given, root.Tenant)
+		}
+		return id, nil
+	}
+	if len(selectable) == 0 {
+		return nil, nil
+	}
+	choice := selectable[0].Path
+	if id := core.FindIdentity(selectable, root.Identity); id != nil {
+		choice = id.Path
+	}
+	if interactive && len(selectable) > 1 {
+		var opts []huh.Option[string]
+		for _, id := range selectable {
+			opts = append(opts, huh.NewOption(id.Name, id.Path))
+		}
+		if err := ask(huh.NewSelect[string]().
+			Title("Claude account").
+			Description("Logging in inside the sandbox is off while accounts exist: it would replace the login for every sandbox.").
+			Options(opts...).
+			Value(&choice)); err != nil {
+			return nil, err
+		}
+	}
+	for i := range selectable {
+		if selectable[i].Path == choice {
+			return &selectable[i], nil
+		}
+	}
+	return nil, nil
+}
+
+func (a *app) chooseRoot(tenant string, interactive bool) (*core.Root, error) {
+	if len(a.reg.Tenants) == 0 {
+		return nil, errors.New("no tenants registered; run rk init <tenant> first")
+	}
+	if tenant == "" {
+		if r := a.cwdRoot(); r != nil {
+			tenant = r.Tenant
+		} else if r := a.reg.DefaultRoot(); r != nil {
+			tenant = r.Tenant
+		} else if len(a.reg.Tenants) == 1 {
+			tenant = a.reg.Tenants[0].Tenant
+		}
+	}
+	if interactive {
+		var opts []huh.Option[string]
+		for _, r := range a.reg.Tenants {
+			opts = append(opts, huh.NewOption(r.Tenant, r.Tenant))
+		}
+		if tenant == "" {
+			tenant = a.reg.Tenants[0].Tenant
+		}
+		if err := ask(huh.NewSelect[string]().Title("Tenant").Options(opts...).Value(&tenant)); err != nil {
+			return nil, err
+		}
+	}
+	if tenant == "" {
+		return nil, errors.New("cannot tell which tenant from the current folder; pass --tenant")
+	}
+	r := a.reg.Get(tenant)
+	if r == nil {
+		return nil, fmt.Errorf("tenant %q is not registered", tenant)
+	}
+	return r, nil
+}
+
+func resolveKits(names []string, available []core.Kit, kind core.Kind) ([]string, error) {
+	if len(names) == 0 {
+		return core.DefaultKits(kind, available), nil
+	}
+	var out []string
+	for _, n := range names {
+		found := ""
+		for _, k := range available {
+			if k.Name == n || k.Path == n {
+				found = k.Path
+				break
+			}
+		}
+		if found == "" {
+			return nil, fmt.Errorf("no kit named %q", n)
+		}
+		out = append(out, found)
+	}
+	return out, nil
+}
+
+var (
+	doneMark  = lipgloss.NewStyle().Foreground(lipgloss.Color("2")).Render("✓")
+	doneLabel = lipgloss.NewStyle().Faint(true).Width(11)
+	doneValue = lipgloss.NewStyle().Bold(true)
+)
+
+var warnStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("3"))
+
+func existingSandboxes() map[string]bool {
+	out, err := exec.Command("sbx", "ls").Output()
+	if err != nil {
+		return nil
+	}
+	return core.ParseSandboxNames(string(out))
+}
+
+func done(label, value string) {
+	fmt.Println(doneMark, doneLabel.Render(label), doneValue.Render(value))
+}
+
+func orNone(s string) string {
+	if s == "" {
+		return "none"
+	}
+	return s
+}
+
+func kitNames(paths []string) string {
+	names := make([]string, len(paths))
+	for i, p := range paths {
+		names[i] = filepath.Base(p)
+	}
+	return orNone(strings.Join(names, ", "))
+}
+
+func indent(s string) string {
+	return "  " + strings.ReplaceAll(strings.TrimRight(s, "\n"), "\n", "\n  ")
+}
+
+func lookPath(name string) (string, error) { return exec.LookPath(name) }

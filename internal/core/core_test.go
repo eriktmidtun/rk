@@ -1,0 +1,354 @@
+package core
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func writeFile(t *testing.T, path, content string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestLoadRegistryExpandsTilde(t *testing.T) {
+	home := t.TempDir()
+	writeFile(t, filepath.Join(home, ".rk.yaml"), `tenants:
+  - name: default
+    projects: ~/projects
+    sbx: ~/sbx-projects
+  - name: tenantb
+    projects: /abs/projects-tenantb
+    sbx: ~/sbx-projects-tenantb
+`)
+	reg, err := LoadRegistry(home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(reg.Tenants) != 2 {
+		t.Fatalf("want 2 tenants, got %d", len(reg.Tenants))
+	}
+	if got := reg.Tenants[0].ProjectsDir(home); got != filepath.Join(home, "projects") {
+		t.Errorf("projects: got %s", got)
+	}
+	if got := reg.Tenants[1].ProjectsDir(home); got != "/abs/projects-tenantb" {
+		t.Errorf("abs projects: got %s", got)
+	}
+	if got := reg.Tenants[1].SbxDir(home); got != filepath.Join(home, "sbx-projects-tenantb") {
+		t.Errorf("sbx: got %s", got)
+	}
+}
+
+func TestLoadRegistryDefault(t *testing.T) {
+	home := t.TempDir()
+	writeFile(t, filepath.Join(home, ".rk.yaml"), `default: acme
+tenants:
+  - {name: acme, projects: ~/projects, sbx: ~/sbx-projects}
+  - {name: tenantb, projects: ~/work/b, sbx: ~/work/b-sbx}
+`)
+	reg, err := LoadRegistry(home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reg.Get("acme").Default || reg.Get("tenantb").Default {
+		t.Errorf("Default flags wrong: %+v", reg.Tenants)
+	}
+	if reg.DefaultRoot() == nil || reg.DefaultRoot().Tenant != "acme" {
+		t.Errorf("DefaultRoot: %+v", reg.DefaultRoot())
+	}
+
+	writeFile(t, filepath.Join(home, ".rk.yaml"), "default: nobody\ntenants:\n  - {name: acme, projects: ~/p, sbx: ~/s}\n")
+	if _, err := LoadRegistry(home); err == nil {
+		t.Fatal("want error when default names an unknown tenant")
+	}
+}
+
+func TestSaveKeepsDefault(t *testing.T) {
+	home := t.TempDir()
+	reg := &Registry{}
+	if err := reg.Add(Root{Tenant: "acme", Projects: "~/projects", Sbx: "~/sbx-projects"}, home); err != nil {
+		t.Fatal(err)
+	}
+	reg.SetDefault("acme")
+	if err := reg.Save(home); err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(filepath.Join(home, ".rk.yaml"))
+	if !strings.Contains(string(data), "default: acme") || strings.Contains(string(data), "default: true") {
+		t.Errorf("saved registry:\n%s", data)
+	}
+}
+
+func TestLoadRegistryMissingFileIsEmpty(t *testing.T) {
+	reg, err := LoadRegistry(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(reg.Tenants) != 0 {
+		t.Fatalf("want empty registry, got %d tenants", len(reg.Tenants))
+	}
+}
+
+func TestLoadRegistryRejectsDuplicateTenant(t *testing.T) {
+	home := t.TempDir()
+	writeFile(t, filepath.Join(home, ".rk.yaml"), `tenants:
+  - {name: a, projects: ~/p1, sbx: ~/s1}
+  - {name: a, projects: ~/p2, sbx: ~/s2}
+`)
+	if _, err := LoadRegistry(home); err == nil {
+		t.Fatal("want error for duplicate tenant")
+	}
+}
+
+func TestAddRootSavesTildePaths(t *testing.T) {
+	home := t.TempDir()
+	reg := &Registry{}
+	if err := reg.Add(Root{Tenant: "tenantb", Projects: filepath.Join(home, "projects-tenantb"), Sbx: filepath.Join(home, "sbx-projects-tenantb")}, home); err != nil {
+		t.Fatal(err)
+	}
+	if err := reg.Add(Root{Tenant: "tenantb", Projects: "x", Sbx: "y"}, home); err == nil {
+		t.Fatal("want error when adding an existing tenant")
+	}
+	if err := reg.Save(home); err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(filepath.Join(home, ".rk.yaml"))
+	if !strings.Contains(string(data), "~/projects-tenantb") {
+		t.Errorf("want tilde path in saved registry, got:\n%s", data)
+	}
+	again, err := LoadRegistry(home)
+	if err != nil || len(again.Tenants) != 1 {
+		t.Fatalf("reload: %v %+v", err, again)
+	}
+}
+
+func TestTenantForCwdMatchesWholeSegments(t *testing.T) {
+	home := "/h"
+	reg := &Registry{Tenants: []Root{
+		{Tenant: "acme", Projects: "~/projects", Sbx: "~/sbx-projects"},
+		{Tenant: "tenantb", Projects: "~/projects-tenantb", Sbx: "~/sbx-projects-tenantb"},
+	}}
+	cases := map[string]string{
+		"/h/projects":                    "acme",
+		"/h/projects/repo/src":           "acme",
+		"/h/projects-tenantb":            "tenantb",
+		"/h/projects-tenantb/repo":       "tenantb",
+		"/h/sbx-projects-tenantb/claude": "tenantb",
+		"/h/sbx-projects":                "acme",
+		"/h":                             "",
+		"/h/projectsX":                   "",
+	}
+	for cwd, want := range cases {
+		root := reg.RootForPath(cwd, home)
+		got := ""
+		if root != nil {
+			got = root.Tenant
+		}
+		if got != want {
+			t.Errorf("%s: want %q, got %q", cwd, want, got)
+		}
+	}
+}
+
+func setupRoots(t *testing.T) (string, *Registry) {
+	home := t.TempDir()
+	reg := &Registry{Default: "acme", Tenants: []Root{
+		{Tenant: "acme", Projects: "~/projects", Sbx: "~/sbx-projects", Default: true},
+		{Tenant: "tenantb", Projects: "~/projects-tenantb", Sbx: "~/sbx-projects-tenantb"},
+	}}
+	return home, reg
+}
+
+func TestScanFindsDefinitions(t *testing.T) {
+	home, reg := setupRoots(t)
+	writeFile(t, filepath.Join(home, "sbx-projects/claude-projects/sbxenv.yaml"), "schemaVersion: \"1\"\nname: claude-projects\nagent: claude\nworkspace: ../../projects\n")
+	writeFile(t, filepath.Join(home, "sbx-projects/claude-web/sbxenv.yaml"), "schemaVersion: \"1\"\nname: claude-web\nagent: claude\n")
+	writeFile(t, filepath.Join(home, "sbx-projects-tenantb/claude-web-tenantb/sbxenv.yaml"), "schemaVersion: \"1\"\nname: claude-web-tenantb\nagent: claude\n")
+	writeFile(t, filepath.Join(home, "sbx-projects/kits/somekit/spec.yaml"), "kind: mixin\n")
+
+	defs, problems := Scan(reg, home)
+	if len(problems) != 0 {
+		t.Fatalf("unexpected problems: %v", problems)
+	}
+	if len(defs) != 3 {
+		t.Fatalf("want 3 definitions, got %d: %+v", len(defs), defs)
+	}
+	d := Find(defs, "claude-projects")
+	if d == nil || d.Tenant != "acme" || d.Dir != filepath.Join(home, "sbx-projects/claude-projects") {
+		t.Errorf("claude-projects: %+v", d)
+	}
+	if d.Workspace != filepath.Join(home, "projects") {
+		t.Errorf("workspace not resolved relative to file: %s", d.Workspace)
+	}
+}
+
+func TestScanReportsProblems(t *testing.T) {
+	home, reg := setupRoots(t)
+	writeFile(t, filepath.Join(home, "sbx-projects/web-b/sbxenv.yaml"), "schemaVersion: \"1\"\nname: claude-web-tenantb\nagent: claude\n")
+	writeFile(t, filepath.Join(home, "sbx-projects-tenantb/claude-web-tenantb/sbxenv.yaml"), "schemaVersion: \"1\"\nname: claude-web-tenantb\nagent: claude\n")
+	writeFile(t, filepath.Join(home, "sbx-projects-tenantb/claude-web/sbxenv.yaml"), "schemaVersion: \"1\"\nname: claude-web\nagent: claude\n")
+	writeFile(t, filepath.Join(home, "sbx-projects-tenantb/nameless/sbxenv.yaml"), "schemaVersion: \"1\"\nagent: claude\n")
+
+	_, problems := Scan(reg, home)
+	joined := strings.Join(problemStrings(problems), "\n")
+	for _, want := range []string{"duplicate", "-tenantb", "no name"} {
+		if !strings.Contains(joined, want) {
+			t.Errorf("want problem mentioning %q, got:\n%s", want, joined)
+		}
+	}
+}
+
+func TestScanFlagsWorkspaceOutsideTenantProjects(t *testing.T) {
+	home, reg := setupRoots(t)
+	writeFile(t, filepath.Join(home, "sbx-projects-tenantb/claude-projects-tenantb/sbxenv.yaml"), "schemaVersion: \"1\"\nname: claude-projects-tenantb\nagent: claude\nworkspace: ../../projects\n")
+	_, problems := Scan(reg, home)
+	if len(problems) != 1 || !strings.Contains(problems[0].Error(), "outside") {
+		t.Fatalf("want one 'outside' problem, got %v", problems)
+	}
+}
+
+func TestScanFlagsWorkspaceObjectForm(t *testing.T) {
+	home, reg := setupRoots(t)
+	writeFile(t, filepath.Join(home, "sbx-projects/p/sbxenv.yaml"), "schemaVersion: \"1\"\nname: p\nagent: claude\nworkspace:\n  path: ../../projects/repo\n")
+	defs, problems := Scan(reg, home)
+	if len(problems) != 0 {
+		t.Fatal(problems)
+	}
+	if defs[0].Workspace != filepath.Join(home, "projects/repo") {
+		t.Errorf("got %s", defs[0].Workspace)
+	}
+}
+
+func TestValidName(t *testing.T) {
+	primary := Root{Tenant: "acme", Default: true}
+	b := Root{Tenant: "tenantb"}
+	cases := []struct {
+		name string
+		root Root
+		ok   bool
+	}{
+		{"claude-web", primary, true},
+		{"claude-web", b, false},
+		{"claude-web-tenantb", b, true},
+		{"bad name", primary, false},
+		{"", primary, false},
+	}
+	for _, c := range cases {
+		err := ValidateName(c.name, c.root)
+		if (err == nil) != c.ok {
+			t.Errorf("ValidateName(%q,%q) = %v", c.name, c.root.Tenant, err)
+		}
+	}
+}
+
+func problemStrings(ps []error) []string {
+	out := make([]string, len(ps))
+	for i, p := range ps {
+		out[i] = p.Error()
+	}
+	return out
+}
+
+func TestWhichPicksDeepestWorkspace(t *testing.T) {
+	defs := []Definition{
+		{Name: "all", Workspace: "/h/projects"},
+		{Name: "repo", Workspace: "/h/projects/repo"},
+		{Name: "web"},
+	}
+	if d := Which(defs, "/h/projects/repo/src"); d == nil || d.Name != "repo" {
+		t.Errorf("got %+v", d)
+	}
+	if d := Which(defs, "/h/projects/other.feature"); d == nil || d.Name != "all" {
+		t.Errorf("got %+v", d)
+	}
+	if d := Which(defs, "/h/elsewhere"); d != nil {
+		t.Errorf("got %+v", d)
+	}
+}
+
+func TestScanReadsTemplate(t *testing.T) {
+	home, reg := setupRoots(t)
+	writeFile(t, filepath.Join(home, "sbx-projects/j/sbxenv.yaml"), "schemaVersion: \"1\"\nname: j\nagent: claude\nsandboxOptions:\n  template: rk/java:latest\n")
+	defs, _ := Scan(reg, home)
+	if len(defs) != 1 || defs[0].Template != "rk/java:latest" {
+		t.Fatalf("%+v", defs)
+	}
+}
+
+func TestValidateRoot(t *testing.T) {
+	home := "/h"
+	reg := &Registry{Tenants: []Root{{Tenant: "acme", Projects: "~/projects", Sbx: "~/sbx-projects"}}}
+	r := func(c, p, s string) Root { return Root{Tenant: c, Projects: p, Sbx: s} }
+	cases := []struct {
+		root Root
+		ok   bool
+	}{
+		{r("tenantb", "~/projects-tenantb", "~/sbx-projects-tenantb"), true},
+		{r("TenantB", "~/work/b/code", "~/work/b/sandboxes"), true},
+		{r("tenantb", "~/projects/tenantb", "~/sbx-projects-tenantb"), false},
+		{r("tenantb", "~/projects-tenantb", "~/projects-tenantb/sbx"), false},
+		{r("tenantb", "~/projects-tenantb", "~/sbx-projects"), false},
+		{r("Tenant B", "~/x", "~/y"), false},
+		{r("acme", "~/projects", "~/sbx-projects"), true},
+	}
+	for _, c := range cases {
+		if err := ValidateRoot(reg, c.root, home); (err == nil) != c.ok {
+			t.Errorf("%+v: %v", c.root, err)
+		}
+	}
+}
+
+func TestScanFlagsAdditionalWorkspaceOutsideTenantProjects(t *testing.T) {
+	home, reg := setupRoots(t)
+	writeFile(t, filepath.Join(home, "sbx-projects-tenantb/a-tenantb/sbxenv.yaml"), "schemaVersion: \"1\"\nname: a-tenantb\nagent: claude\nworkspace: ../../projects-tenantb\nadditionalWorkspaces:\n  - path: ../../projects-tenantb/lib\n  - path: ../../projects/secret\n")
+	_, problems := Scan(reg, home)
+	if len(problems) != 1 || !strings.Contains(problems[0].Error(), "projects/secret") {
+		t.Fatalf("want one problem about projects/secret, got %v", problems)
+	}
+}
+
+func TestLoadRegistryCmd(t *testing.T) {
+	home := t.TempDir()
+	writeFile(t, filepath.Join(home, ".rk.yaml"), "cmd: [--permission-mode, auto]\ntenants:\n  - {name: a, projects: ~/p, sbx: ~/s}\n")
+	reg, err := LoadRegistry(home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(reg.Cmd, " ") != "--permission-mode auto" {
+		t.Errorf("%v", reg.Cmd)
+	}
+}
+
+func TestDeleteDefinition(t *testing.T) {
+	home, reg := setupRoots(t)
+	writeFile(t, filepath.Join(home, "sbx-projects/old/sbxenv.yaml"), "schemaVersion: \"1\"\nname: old\nagent: claude\n")
+	defs, _ := Scan(reg, home)
+	d := Find(defs, "old")
+	if err := DeleteDefinition(*d, reg, home); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(d.Dir); !os.IsNotExist(err) {
+		t.Fatal("definition folder still exists")
+	}
+
+	outside := Definition{Name: "x", Tenant: "acme", Dir: filepath.Join(home, "projects")}
+	writeFile(t, filepath.Join(home, "projects/sbxenv.yaml"), "x")
+	if err := DeleteDefinition(outside, reg, home); err == nil {
+		t.Error("must refuse a folder outside the tenant's definitions folder")
+	}
+	root := Definition{Name: "x", Tenant: "acme", Dir: filepath.Join(home, "sbx-projects")}
+	if err := DeleteDefinition(root, reg, home); err == nil {
+		t.Error("must refuse the definitions folder itself")
+	}
+	empty := Definition{Name: "y", Tenant: "acme", Dir: filepath.Join(home, "sbx-projects/kits")}
+	os.MkdirAll(empty.Dir, 0o755)
+	if err := DeleteDefinition(empty, reg, home); err == nil {
+		t.Error("must refuse a folder without sbxenv.yaml")
+	}
+}

@@ -39,7 +39,7 @@ func TestIdentities(t *testing.T) {
 		t.Errorf("tenantb allowed (no list = any): %s", got)
 	}
 	secrets := map[string]bool{"initech": true, "personal": true}
-	if got := names(SelectableIdentities(*reg.Get("acme"), all, secrets)); got != "initech" {
+	if got := names(SelectableIdentities(*reg.Get("acme"), all, secrets, nil)); got != "initech" {
 		t.Errorf("acme selectable: %s", got)
 	}
 	if len(ListIdentities(&Registry{}, home)) != 0 {

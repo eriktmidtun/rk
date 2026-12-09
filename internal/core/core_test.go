@@ -352,3 +352,41 @@ func TestDeleteDefinition(t *testing.T) {
 		t.Error("must refuse a folder without sbxenv.yaml")
 	}
 }
+
+func TestScanAllowsExtraMounts(t *testing.T) {
+	home, reg := setupRoots(t)
+	reg.Get("tenantb").ExtraMounts = []string{"~/.config/shared-tool"}
+	writeFile(t, filepath.Join(home, "sbx-projects-tenantb/a-tenantb/sbxenv.yaml"), "schemaVersion: \"1\"\nname: a-tenantb\nagent: claude\nworkspace: ../../projects-tenantb\nadditionalWorkspaces:\n  - path: ../../.config/shared-tool\n  - path: ../../.config/shared-tool/scripts\n  - path: ../../.config/other\n")
+	_, problems := Scan(reg, home)
+	if len(problems) != 1 || !strings.Contains(problems[0].Error(), ".config/other") || !strings.Contains(problems[0].Error(), "extraMounts") {
+		t.Fatalf("want one problem about .config/other, got %v", problems)
+	}
+}
+
+func TestValidateRootExtraMounts(t *testing.T) {
+	home := "/h"
+	reg := &Registry{Tenants: []Root{
+		{Tenant: "acme", Projects: "~/projects", Sbx: "~/sbx-projects", ExtraMounts: []string{"~/.config/acme"}},
+	}}
+	r := func(extra ...string) Root {
+		return Root{Tenant: "tenantc", Projects: "~/code-c", Sbx: "~/sbx-c", ExtraMounts: extra}
+	}
+	cases := []struct {
+		root Root
+		ok   bool
+	}{
+		{r("~/.config/shared-tool"), true},
+		{r("/opt/shared"), true},
+		{r(".config/shared-tool"), false},
+		{r("~"), false},
+		{r("~/sbx-c/kits"), false},
+		{r("~/projects/repo"), false},
+		{r("~/sbx-projects"), false},
+		{r("~/.config"), false},
+	}
+	for _, c := range cases {
+		if err := ValidateRoot(reg, c.root, home); (err == nil) != c.ok {
+			t.Errorf("%v: %v", c.root.ExtraMounts, err)
+		}
+	}
+}

@@ -24,6 +24,7 @@ type Definition struct {
 	Template  string
 	Kits      []string
 	Identity  string
+	Secrets   map[string]SecretSource
 }
 
 func (d Definition) File() string { return filepath.Join(d.Dir, EnvFile) }
@@ -39,6 +40,7 @@ type envFile struct {
 	SandboxOptions struct {
 		Template string `yaml:"template"`
 	} `yaml:"sandboxOptions"`
+	Secrets map[string]SecretSource `yaml:"secrets"`
 }
 
 func workspacePath(n yaml.Node) (string, error) {
@@ -178,8 +180,12 @@ func loadDefinition(dir string, root Root, reg *Registry, home string) (Definiti
 		mounts = append(mounts, resolve(aw.Path))
 	}
 	for _, m := range mounts {
-		if !IsWithin(m, root.ProjectsDir(home)) {
+		allowed := slices.ContainsFunc(root.MountDirs(home), func(d string) bool { return IsWithin(m, d) })
+		if !allowed && len(root.ExtraMounts) == 0 {
 			return Definition{}, fmt.Errorf("%s: mount %s is outside %s's projects folder %s", path, m, root.Tenant, root.ProjectsDir(home))
+		}
+		if !allowed {
+			return Definition{}, fmt.Errorf("%s: mount %s is outside %s's projects folder %s and its extraMounts", path, m, root.Tenant, root.ProjectsDir(home))
 		}
 	}
 	var kits []string
@@ -192,6 +198,8 @@ func loadDefinition(dir string, root Root, reg *Registry, home string) (Definiti
 			if idDir != "" && IsWithin(src, idDir) && src != idDir {
 				identities = append(identities, filepath.Base(src))
 			}
+		} else if r := reg.RemoteIdentityFor(src); r != nil {
+			identities = append(identities, r.Name)
 		}
 		kits = append(kits, src)
 	}
@@ -205,7 +213,7 @@ func loadDefinition(dir string, root Root, reg *Registry, home string) (Definiti
 			return Definition{}, fmt.Errorf("%s: Claude account %q is not allowed for %s (identities: %s)", path, identity, root.Tenant, strings.Join(root.Identities, ", "))
 		}
 	}
-	return Definition{Name: f.Name, Tenant: root.Tenant, Dir: dir, Agent: f.Agent, Workspace: ws, Template: f.SandboxOptions.Template, Kits: kits, Identity: identity}, nil
+	return Definition{Name: f.Name, Tenant: root.Tenant, Dir: dir, Agent: f.Agent, Workspace: ws, Template: f.SandboxOptions.Template, Kits: kits, Identity: identity, Secrets: f.Secrets}, nil
 }
 
 func Find(defs []Definition, name string) *Definition {

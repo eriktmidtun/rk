@@ -141,7 +141,7 @@ func (a *app) newWizard(o newOpts, given func(string) bool) error {
 		fmt.Println("  " + w)
 	}
 
-	available := core.AvailableKits(*root, a.home)
+	available := core.AvailableKitsWithRemote(a.reg, *root, a.home)
 	spec.Kits, err = resolveKits(o.kits, available, kind)
 	if err != nil {
 		return err
@@ -167,8 +167,12 @@ func (a *app) newWizard(o newOpts, given func(string) bool) error {
 		return err
 	}
 	if id != nil {
-		spec.Kits = append(spec.Kits, id.Path)
+		spec.Kits = append(spec.Kits, id.Kit())
 		done("Account", id.Name)
+		if s, ok := a.reg.IdentitySecrets[id.Name]; ok {
+			spec.Secrets = map[string]core.SecretSource{id.Name: s}
+			done("Secret", s.Describe())
+		}
 	} else {
 		done("Account", "log in inside the sandbox")
 	}
@@ -312,25 +316,29 @@ func existingSecrets() map[string]bool {
 
 func (a *app) chooseIdentity(root core.Root, given string, interactive bool) (*core.Identity, error) {
 	all := core.ListIdentities(a.reg, a.home)
-	selectable := core.SelectableIdentities(root, all, existingSecrets())
+	selectable := core.SelectableIdentities(root, all, existingSecrets(), a.reg.IdentitySecrets)
 	if given != "" {
 		id := core.FindIdentity(selectable, given)
 		if id == nil {
-			return nil, fmt.Errorf("Claude account %q is not available for %s (it must be allowed and have an sbx secret)", given, root.Tenant)
+			return nil, fmt.Errorf("Claude account %q is not available for %s (it must be allowed and have an sbx secret or a secret default)", given, root.Tenant)
 		}
 		return id, nil
 	}
 	if len(selectable) == 0 {
 		return nil, nil
 	}
-	choice := selectable[0].Path
+	choice := selectable[0].Name
 	if id := core.FindIdentity(selectable, root.Identity); id != nil {
-		choice = id.Path
+		choice = id.Name
 	}
 	if interactive && len(selectable) > 1 {
 		var opts []huh.Option[string]
 		for _, id := range selectable {
-			opts = append(opts, huh.NewOption(id.Name, id.Path))
+			label := id.Name
+			if id.Remote() {
+				label += "  (remote)"
+			}
+			opts = append(opts, huh.NewOption(label, id.Name))
 		}
 		if err := ask(huh.NewSelect[string]().
 			Title("Claude account").
@@ -340,12 +348,7 @@ func (a *app) chooseIdentity(root core.Root, given string, interactive bool) (*c
 			return nil, err
 		}
 	}
-	for i := range selectable {
-		if selectable[i].Path == choice {
-			return &selectable[i], nil
-		}
-	}
-	return nil, nil
+	return core.FindIdentity(selectable, choice), nil
 }
 
 func (a *app) chooseRoot(tenant string, interactive bool) (*core.Root, error) {
@@ -434,7 +437,7 @@ func orNone(s string) string {
 func kitNames(paths []string) string {
 	names := make([]string, len(paths))
 	for i, p := range paths {
-		names[i] = filepath.Base(p)
+		names[i] = filepath.Base(core.NormalizeSource(p))
 	}
 	return orNone(strings.Join(names, ", "))
 }

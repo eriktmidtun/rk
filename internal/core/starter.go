@@ -23,16 +23,18 @@ type Spec struct {
 	Kits      []string
 	Template  string
 	Cmd       []string
+	Secrets   map[string]SecretSource
 }
 
 type renderedEnv struct {
-	SchemaVersion  string          `yaml:"schemaVersion"`
-	Name           string          `yaml:"name"`
-	Agent          string          `yaml:"agent"`
-	Workspace      string          `yaml:"workspace,omitempty"`
-	Cmd            []string        `yaml:"cmd,omitempty"`
-	Kits           []string        `yaml:"kits,omitempty"`
-	SandboxOptions *sandboxOptions `yaml:"sandboxOptions,omitempty"`
+	SchemaVersion  string                  `yaml:"schemaVersion"`
+	Name           string                  `yaml:"name"`
+	Agent          string                  `yaml:"agent"`
+	Workspace      string                  `yaml:"workspace,omitempty"`
+	Cmd            []string                `yaml:"cmd,omitempty"`
+	Kits           []string                `yaml:"kits,omitempty"`
+	SandboxOptions *sandboxOptions         `yaml:"sandboxOptions,omitempty"`
+	Secrets        map[string]SecretSource `yaml:"secrets,omitempty"`
 }
 
 type sandboxOptions struct {
@@ -48,12 +50,15 @@ func rel(from, to string) string {
 }
 
 func Render(s Spec, home string) ([]byte, error) {
-	env := renderedEnv{SchemaVersion: "1", Name: s.Name, Agent: s.Agent, Cmd: s.Cmd}
+	env := renderedEnv{SchemaVersion: "1", Name: s.Name, Agent: s.Agent, Cmd: s.Cmd, Secrets: s.Secrets}
 	if s.Workspace != "" {
 		env.Workspace = rel(s.Dir, s.Workspace)
 	}
 	for _, k := range s.Kits {
-		env.Kits = append(env.Kits, rel(s.Dir, k))
+		if filepath.IsAbs(k) {
+			k = rel(s.Dir, k)
+		}
+		env.Kits = append(env.Kits, k)
 	}
 	if s.Template != "" {
 		env.SandboxOptions = &sandboxOptions{Template: s.Template}
@@ -102,10 +107,14 @@ type Kit struct {
 	Name   string
 	Path   string
 	Shared bool
+	Remote bool
 }
 
 func (k Kit) Label() string {
-	if k.Shared {
+	switch {
+	case k.Remote:
+		return k.Name + " (remote)"
+	case k.Shared:
 		return k.Name + " (shared)"
 	}
 	return k.Name
@@ -140,6 +149,18 @@ func isKit(dir string) bool {
 
 func AvailableKits(root Root, home string) []Kit {
 	kits := append(listKits(SharedKitsDir(home), true), listKits(filepath.Join(root.SbxDir(home), "kits"), false)...)
+	return sortKits(kits)
+}
+
+func AvailableKitsWithRemote(reg *Registry, root Root, home string) []Kit {
+	kits := AvailableKits(root, home)
+	for _, r := range reg.RemoteKits {
+		kits = append(kits, Kit{Name: r.Name, Path: r.Source, Remote: true})
+	}
+	return sortKits(kits)
+}
+
+func sortKits(kits []Kit) []Kit {
 	sort.SliceStable(kits, func(i, j int) bool { return kits[i].Name < kits[j].Name })
 	return kits
 }

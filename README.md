@@ -30,6 +30,7 @@ tenants:
   - name: globex
     projects: ~/work/globex/code
     sbx: ~/work/globex/sandboxes
+    extraMounts: [~/.config/shared-tool]  # folders outside projects its sandboxes may also mount
 ```
 
 The `default` tenant's sandbox names need no suffix, and it is used when the current folder belongs to no tenant.
@@ -42,18 +43,82 @@ sandbox to one subscription, and the token lives in sbx's secret store under the
 same name.
 
 ```
-rk identity create work                 # paste the token from claude setup-token
-rk identity create work --setup-token   # run setup-token here and capture the token
-rk identity ls                          # domain, secret stored, which definitions use it
-rk identity rm work                     # kit and secret; refused while a definition uses it
+rk identity create work                 # asks where the token comes from (see Secrets)
+rk identity create work --setup-token   # run setup-token here and store the token in sbx
+rk identity create work --ref "op://Private/Claude work/credential"
+rk identity add-remote initech git+ssh://github.com/initech/sbx-kit-initech.git
+rk identity ls                          # domain or source, secret, which definitions use it
+rk identity test work                   # token from the host, and injected by the proxy in its sandboxes
+rk identity rm work                     # local: kit and secret; remote: unregisters it
 ```
 
-`rk new` offers the accounts that are allowed for the tenant and have an `sbx secret`.
+`rk identity rm` is refused while a definition uses the identity. For a remote identity it
+removes the registry entry and its secret default, and asks before removing the global
+`sbx secret` (default no), since something outside rk may use it.
+
+`rk new` offers the accounts that are allowed for the tenant and have a secret: a global
+`sbx secret` or a default in `identitySecrets`.
 If there are none, the sandbox logs in from inside. If there are any, picking one is
 mandatory, because a login inside one sandbox would replace the login for all of them.
 A definition with more than one account, or an account outside the tenant's
 `identities`, is refused. `rk doctor` warns about a global `anthropic` secret, which
 would send a second auth header next to the identity's.
+
+### Secrets
+
+sbx resolves secrets itself through the `secrets:` block of `sbxenv.yaml`: a `ref`
+(`op://…` for 1Password) or a `command` whose output is the secret (Bitwarden, Proton Pass
+or any other CLI). They are stored for that sandbox only and checked when it is created.
+An identity can have a default in `~/.rk.yaml`, set by `rk identity create` or `add-remote`
+(`--ref`, `--command`, `--refresh`, or the prompt):
+
+```yaml
+identitySecrets:
+  initech:
+    ref: op://Vault/Initech LLM proxy/credential
+  work:
+    command: bw get password claude-work
+    refresh: 55m
+```
+
+`rk new` copies the default into the new definition's `secrets:` block, so the definition
+works with plain `sbx env run` and can be edited per sandbox. Changing the default later
+does not touch existing definitions; `rk doctor` lists the ones that differ. Without a
+default, the global `sbx secret` with the identity's name is used.
+
+## Remote kits
+
+Kits and identities can come from git or a registry instead of a local folder. sbx fetches
+them when it creates the sandbox, so a kit that others keep updating is current without
+pulling a clone. Register them in `~/.rk.yaml`:
+
+```
+rk identity add-remote initech git+ssh://github.com/initech/sbx-kit-initech.git
+rk kit add-remote playwright docker.io/sbx/playwright:1.61.1
+rk kit rm playwright
+```
+
+```yaml
+remoteKits:
+  - name: playwright
+    source: docker.io/sbx/playwright:1.61.1
+remoteIdentities:
+  - name: initech        # must be the credential service the kit asks for
+    source: git+ssh://github.com/initech/sbx-kit-initech.git
+```
+
+- `add-remote` checks the name is not used by a local kit or identity, checks that a git
+  source is reachable (`git ls-remote`), and asks before adding it to sbx's
+  `kit.allowedSources`. That setting is read first and the entry appended, the repository by
+  default or the whole owner with `--allow-org`.
+- `rk new` offers remote kits as `(remote)` at the Kits step and remote identities at the
+  account step, and writes the source into `sbxenv.yaml`. Sandboxes keep the version they
+  were created with; `rk recreate` fetches the current one.
+- A kit in a definition counts as a remote identity when its source matches the registry
+  entry, ignoring the ref and a trailing `.git` or `/`. Pin a definition by adding sbx's
+  `ref` parameter to the source there.
+- Kits you add to `sbxenv.yaml` by hand are passed to sbx as they are, and rk does not check
+  them.
 
 ## Install
 
@@ -69,7 +134,7 @@ rk doctor
 
 | Kit | What it does |
 |---|---|
-| `claude-home` | CLAUDE.md, settings (model, permission mode, status line), the comment-cleanup skill |
+| `claude-home` | CLAUDE.md, settings (model, permission mode, status line), the comment-cleanup skill, git defaults so a new branch pushes to its own name |
 | `claude-history` | keeps Claude conversations across `rk recreate` |
 | `open-network` | allows all outbound traffic, for web research |
 
@@ -77,6 +142,15 @@ The repository is the source of truth, and edits here apply directly through the
 links. Recreate sandboxes to pick them up. `rk setup` asks before replacing a kit
 folder that differs from the repository, or a link that points somewhere else.
 `rk doctor` reports broken links.
+
+`rk doctor` also checks remote kits:
+- A local and a remote kit or identity sharing a name is an error.
+- Each source must be a `git+ssh://`, `git+https://` or registry reference.
+- Each source must be covered by `kit.allowedSources`.
+- Each git source must be reachable. This check runs in parallel with a 10s timeout; `--offline` skips it.
+
+It also warns about identities and definitions with no secret source, and lists
+definitions whose `secrets` entry differs from the identity's default.
 
 ## Use
 
@@ -104,7 +178,9 @@ sandbox name, so `rk recreate` reattaches them. Typed-prompt history is not kept
 ## Rules rk enforces
 
 - Sandbox names are unique across tenants. Every tenant except the default must end its names with `-<tenant>`.
-- `workspace` and `additionalWorkspaces` must be inside the tenant's projects folder.
+- `workspace` and `additionalWorkspaces` must be inside the tenant's projects folder or one of its `extraMounts`.
+- An extra mount must be absolute or start with `~/`, must not contain or sit inside the tenant's definitions folder,
+  and must not overlap another tenant's folders or extra mounts.
 - Tenant folders must not overlap, and no definitions folder may sit inside a projects folder.
 - A definition that breaks a rule is skipped with a warning, so it can't be run.
 - `~/.sbxenv.yaml` gets merged into every sandbox, across all tenants, so rk warns while it exists.

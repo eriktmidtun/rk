@@ -20,14 +20,19 @@ type Root struct {
 	Sbx        string   `yaml:"sbx"`
 	Identity   string   `yaml:"identity,omitempty"`
 	Identities []string `yaml:"identities,omitempty"`
-	Default    bool     `yaml:"-"`
+	// ExtraMounts are folders outside Projects that this tenant's sandboxes may also mount.
+	ExtraMounts []string `yaml:"extraMounts,omitempty"`
+	Default     bool     `yaml:"-"`
 }
 
 type Registry struct {
-	Default      string   `yaml:"default,omitempty"`
-	IdentityKits string   `yaml:"identityKits,omitempty"`
-	Cmd          []string `yaml:"cmd,omitempty"`
-	Tenants      []Root   `yaml:"tenants"`
+	Default          string                  `yaml:"default,omitempty"`
+	IdentityKits     string                  `yaml:"identityKits,omitempty"`
+	Cmd              []string                `yaml:"cmd,omitempty"`
+	RemoteKits       []RemoteKit             `yaml:"remoteKits,omitempty"`
+	RemoteIdentities []RemoteKit             `yaml:"remoteIdentities,omitempty"`
+	IdentitySecrets  map[string]SecretSource `yaml:"identitySecrets,omitempty"`
+	Tenants          []Root                  `yaml:"tenants"`
 }
 
 func (reg *Registry) IdentityKitsDir(home string) string {
@@ -39,6 +44,19 @@ func (reg *Registry) IdentityKitsDir(home string) string {
 
 func (r Root) ProjectsDir(home string) string { return ExpandHome(r.Projects, home) }
 func (r Root) SbxDir(home string) string      { return ExpandHome(r.Sbx, home) }
+
+func (r Root) ExtraMountDirs(home string) []string {
+	dirs := make([]string, len(r.ExtraMounts))
+	for i, m := range r.ExtraMounts {
+		dirs[i] = ExpandHome(m, home)
+	}
+	return dirs
+}
+
+// MountDirs are the folders this tenant's sandboxes may mount: the projects folder and the extra mounts.
+func (r Root) MountDirs(home string) []string {
+	return append([]string{r.ProjectsDir(home)}, r.ExtraMountDirs(home)...)
+}
 
 func ExpandHome(p, home string) string {
 	if p == "~" {
@@ -102,6 +120,9 @@ func LoadRegistry(home string) (*Registry, error) {
 	}
 	if reg.Default != "" && !seen[reg.Default] {
 		return nil, fmt.Errorf("%s: default %q is not one of the tenants", path, reg.Default)
+	}
+	if err := reg.validateRemotes(); err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 	reg.SetDefault(reg.Default)
 	return &reg, nil
@@ -168,12 +189,20 @@ func ValidateRoot(reg *Registry, r Root, home string) error {
 	if IsWithin(s, p) || IsWithin(p, s) {
 		return fmt.Errorf("%s and %s must not contain each other", p, s)
 	}
+	for _, m := range r.ExtraMounts {
+		if !strings.HasPrefix(m, "~/") && !filepath.IsAbs(m) {
+			return fmt.Errorf("extra mount %q must be absolute or start with ~/", m)
+		}
+		if d := ExpandHome(m, home); IsWithin(s, d) || IsWithin(d, s) {
+			return fmt.Errorf("extra mount %s and %s must not contain each other", d, s)
+		}
+	}
 	for _, o := range reg.Tenants {
 		if o.Tenant == r.Tenant {
 			continue
 		}
-		for _, mine := range []string{p, s} {
-			for _, theirs := range []string{o.ProjectsDir(home), o.SbxDir(home)} {
+		for _, mine := range append([]string{s}, r.MountDirs(home)...) {
+			for _, theirs := range append([]string{o.SbxDir(home)}, o.MountDirs(home)...) {
 				if IsWithin(mine, theirs) || IsWithin(theirs, mine) {
 					return fmt.Errorf("%s overlaps %s, which belongs to %s", mine, theirs, o.Tenant)
 				}

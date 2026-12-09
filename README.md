@@ -137,6 +137,20 @@ rk doctor
 | `claude-home` | CLAUDE.md, settings (model, permission mode, status line), the comment-cleanup skill, git defaults so a new branch pushes to its own name |
 | `claude-history` | keeps Claude conversations across `rk recreate` |
 | `open-network` | allows all outbound traffic, for web research |
+| `hide-paths` | hides workspace files and folders listed in `SBX_HIDE_PATHS` by mounting empty ones over them |
+
+`hide-paths` reads a comma- or newline-separated list, relative to the workspace or absolute,
+from `env:` in the definition:
+
+```yaml
+env:
+  SBX_HIDE_PATHS: .env, secrets, infra/prod
+```
+
+The host files are untouched. A startup hook applies the masks on every start, alongside the
+agent, so after a restart the agent may briefly see the files. The agent has
+`sudo` and could unmount them, so this keeps files out of its way but is not a security
+boundary. `kits/hide-paths/test.sh` checks the mechanism from inside a sandbox.
 
 The repository is the source of truth, and edits here apply directly through the
 links. Recreate sandboxes to pick them up. `rk setup` asks before replacing a kit

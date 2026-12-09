@@ -1,0 +1,45 @@
+# syntax=docker/sandbox-kit:3
+#
+# sbx shares the whole workspace folder, so nothing in it can be left out on
+# the host side. This mounts over the listed paths inside the VM instead:
+#
+#   env:
+#     SBX_HIDE_PATHS: .env, secrets, infra/prod
+#
+# Install hooks run in a separate container that may not mount, so the
+# startup hook makes the mounts, on every start since they do not survive one.
+# The agent has passwordless sudo and could unmount them: this keeps files out
+# of the agent's way, it is not a security boundary.
+schemaVersion: "3"
+displayName: Hide Paths
+description: >-
+  Hides workspace files and folders listed in SBX_HIDE_PATHS from the sandbox
+  by mounting an empty read-only folder or file over them. Host files are
+  untouched.
+
+kind: mixin
+version: "1.0.0"
+provides: ["hide-paths@1.0.0"]
+
+capabilities:
+  - type: com.docker.sandbox/lifecycle@1
+    config:
+      install:
+        - command: sh /usr/local/share/hide-paths/hide-paths.sh --install
+          user: "0"
+          env: [SBX_HIDE_PATHS, WORKSPACE_DIR]
+          description: Install mount for hiding the paths in SBX_HIDE_PATHS
+      startup:
+        - command: sh /usr/local/share/hide-paths/hide-paths.sh
+          user: "0"
+          env: [SBX_HIDE_PATHS, WORKSPACE_DIR]
+
+  - type: com.docker.sandbox/agent-context@2
+    config:
+      content: |
+        # Hidden paths
+
+        Paths listed in the SBX_HIDE_PATHS environment variable are hidden on
+        purpose: they appear as empty, read-only folders or files. Do not try
+        to unmount them or read them another way; ask the user if you need
+        something from them.

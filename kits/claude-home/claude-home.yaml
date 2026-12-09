@@ -29,10 +29,19 @@ capabilities:
             fi
           user: agent
           description: Merge kit settings into user-scope claude settings
+        - command: &git |
+            git config --system branch.autoSetupMerge simple
+            git config --system push.autoSetupRemote true
+            git config --system push.default simple
+          user: "0"
+          description: Keep new branches from tracking and pushing to a differently named remote branch
       startup:
         - command: *merge
           user: agent
           description: Merge kit settings into user-scope claude settings
+        - command: *git
+          user: "0"
+          description: Keep new branches from tracking and pushing to a differently named remote branch
 
   - type: com.docker.sandbox/agent-skill@1
     config:
@@ -41,6 +50,10 @@ capabilities:
   - type: com.docker.sandbox/agent-context@2
     config:
       content: |
+        # Git push
+
+        Push a new branch with a plain `git push`; it goes to `origin/<same name>`. If a push is refused because the upstream has a different name, run `git branch --unset-upstream` and `git push -u origin HEAD`. Never push with `HEAD:<another branch>`.
+
         # Code comments
 
         Do not write comments in code unless there is a really good reason for it.

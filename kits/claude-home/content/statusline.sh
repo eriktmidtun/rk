@@ -47,6 +47,11 @@ fi
 
 if [[ -n $SANDBOX_NAME ]]; then
   sbx=$'\033[1;36m'"🐳 ${SANDBOX_NAME}${reset}"
+  if [[ -n $CLAUDE_IDENTITY_KIT ]]; then
+    sbx+=" ${dim}│${reset} "$'\033[35m'"👤 ${CLAUDE_IDENTITY_KIT}${reset}"
+  else
+    sbx+=" ${dim}│${reset} ${dim}👤 /login${reset}"
+  fi
   [[ -n $SBX_OPEN_NETWORK ]] && sbx+=" ${dim}│${reset} "$'\033[1;31m'"open network${reset}"
   # Workspaces are virtiofs mounts with source "host"; /run/sbx holds internal ones like skills-shared.
   [[ -z $SBX_OPEN_NETWORK ]] && while read -r src mnt fstype opts _; do

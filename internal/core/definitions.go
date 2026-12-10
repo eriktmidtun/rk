@@ -16,15 +16,16 @@ import (
 const EnvFile = "sbxenv.yaml"
 
 type Definition struct {
-	Name      string
-	Tenant    string
-	Dir       string
-	Agent     string
-	Workspace string
-	Template  string
-	Kits      []string
-	Identity  string
-	Secrets   map[string]SecretSource
+	Name                 string
+	Tenant               string
+	Dir                  string
+	Agent                string
+	Workspace            string
+	AdditionalWorkspaces []string
+	Template             string
+	Kits                 []string
+	Identity             string
+	Secrets              map[string]SecretSource
 }
 
 func (d Definition) File() string { return filepath.Join(d.Dir, EnvFile) }
@@ -176,9 +177,11 @@ func loadDefinition(dir string, root Root, reg *Registry, home string) (Definiti
 		ws = resolve(ws)
 		mounts = append(mounts, ws)
 	}
+	var additional []string
 	for _, aw := range f.AdditionalWorkspaces {
-		mounts = append(mounts, resolve(aw.Path))
+		additional = append(additional, resolve(aw.Path))
 	}
+	mounts = append(mounts, additional...)
 	for _, m := range mounts {
 		allowed := slices.ContainsFunc(root.MountDirs(home), func(d string) bool { return IsWithin(m, d) })
 		if !allowed && len(root.ExtraMounts) == 0 {
@@ -213,7 +216,7 @@ func loadDefinition(dir string, root Root, reg *Registry, home string) (Definiti
 			return Definition{}, fmt.Errorf("%s: Claude account %q is not allowed for %s (identities: %s)", path, identity, root.Tenant, strings.Join(root.Identities, ", "))
 		}
 	}
-	return Definition{Name: f.Name, Tenant: root.Tenant, Dir: dir, Agent: f.Agent, Workspace: ws, Template: f.SandboxOptions.Template, Kits: kits, Identity: identity, Secrets: f.Secrets}, nil
+	return Definition{Name: f.Name, Tenant: root.Tenant, Dir: dir, Agent: f.Agent, Workspace: ws, AdditionalWorkspaces: additional, Template: f.SandboxOptions.Template, Kits: kits, Identity: identity, Secrets: f.Secrets}, nil
 }
 
 func Find(defs []Definition, name string) *Definition {

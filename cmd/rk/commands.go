@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -110,8 +111,15 @@ func editCmd() *cobra.Command {
 	return c
 }
 
+func printJSON(v any) error {
+	enc := json.NewEncoder(os.Stdout)
+	enc.SetIndent("", "  ")
+	return enc.Encode(v)
+}
+
 func lsCmd() *cobra.Command {
-	return &cobra.Command{
+	var asJSON bool
+	c := &cobra.Command{
 		Use:   "ls",
 		Short: "List sandbox definitions across all tenants",
 		Args:  cobra.NoArgs,
@@ -119,6 +127,10 @@ func lsCmd() *cobra.Command {
 			a, err := load()
 			if err != nil {
 				return err
+			}
+			if asJSON {
+				a.warnProblems()
+				return printJSON(core.ListDefinitions(a.defs))
 			}
 			w := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
 			fmt.Fprintln(w, "NAME\tTENANT\tWORKSPACE\tACCOUNT\tTEMPLATE")
@@ -138,6 +150,8 @@ func lsCmd() *cobra.Command {
 			return nil
 		},
 	}
+	c.Flags().BoolVar(&asJSON, "json", false, "print the definitions as JSON")
+	return c
 }
 
 func pickCmd() *cobra.Command {
@@ -201,7 +215,8 @@ func whichCmd() *cobra.Command {
 }
 
 func tenantsCmd() *cobra.Command {
-	return &cobra.Command{
+	var asJSON bool
+	c := &cobra.Command{
 		Use:   "tenants",
 		Short: "List registered tenants and their folders",
 		Args:  cobra.NoArgs,
@@ -209,6 +224,9 @@ func tenantsCmd() *cobra.Command {
 			a, err := load()
 			if err != nil {
 				return err
+			}
+			if asJSON {
+				return printJSON(core.ListTenants(a.reg, a.home))
 			}
 			if len(a.reg.Tenants) == 0 {
 				fmt.Println("no tenants registered; run rk init <tenant>")
@@ -226,6 +244,8 @@ func tenantsCmd() *cobra.Command {
 			return w.Flush()
 		},
 	}
+	c.Flags().BoolVar(&asJSON, "json", false, "print the tenants as JSON")
+	return c
 }
 
 func existMark(label, path string) string {

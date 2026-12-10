@@ -179,9 +179,25 @@ rk recreate [name]       sbx env rm + sbx env run, for changes that only apply a
 rk shell [name]          login shell in a running sandbox (sbx exec -it <name> bash -il)
 rk rm [name]             remove the sandbox (fine if it never existed), then offer to delete the definition
 rk ls | tenants | plan | create | exec | which <path>
+rk ls --json             every valid definition, for scripts
+rk tenants --json        every tenant, for scripts
 ```
 
 `rk run` passes extra flags and anything after `--` on to `sbx env run`.
+
+`--json` prints an array (`[]` when empty). Paths are absolute, kits are the sources sbx gets
+(local kits as absolute paths), and `secrets` holds the names from the definition's `secrets:`
+block, sorted. Definitions that break a rule are left out and reported on stderr.
+
+```json
+[{"name": "claude-repo-globex", "tenant": "globex", "dir": "/home/me/work/globex/sandboxes/claude-repo-globex",
+  "agent": "claude", "workspace": "/home/me/work/globex/code/repo", "additionalWorkspaces": ["/home/me/.config/shared-tool"],
+  "kits": ["/home/me/.sbx/kits/claude-home", "git+ssh://git@github.com/initech/sbx-kit-initech.git"],
+  "identity": "initech", "template": "", "secrets": ["initech"]}]
+
+[{"name": "globex", "projects": "/home/me/work/globex/code", "sbx": "/home/me/work/globex/sandboxes",
+  "extraMounts": ["/home/me/.config/shared-tool"], "identity": "", "identities": [], "default": false}]
+```
 
 ## Keeping Claude history across recreate
 

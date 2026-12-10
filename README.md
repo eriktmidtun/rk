@@ -111,7 +111,7 @@ remoteIdentities:
   source is reachable (`git ls-remote`), and asks before adding it to sbx's
   `kit.allowedSources`. That setting is read first and the entry appended, the repository by
   default or the whole owner with `--allow-org`.
-- `rk new` offers remote kits as `(remote)` at the Kits step and remote identities at the
+- `rk new` and `rk configure` offer remote kits as `(remote)` at the Kits step and remote identities at the
   account step, and writes the source into `sbxenv.yaml`. Sandboxes keep the version they
   were created with; `rk recreate` fetches the current one.
 - A kit in a definition counts as a remote identity when its source matches the registry
@@ -173,6 +173,7 @@ rk                       pick a sandbox for the tenant you're in, then run it
 rk run claude-web        works from any folder
 rk edit [name]           open the sbxenv.yaml in nvim
 rk new                   wizard; flags skip steps, --yes takes every default
+rk configure [name]      the same wizard for an existing definition, then offers rk recreate
 rk init tenantb          folders + git + registry + claude-projects/claude-web definitions (--default)
 rk template build java   docker build -> sbx template load -> offer to recreate users
 rk recreate [name]       sbx env rm + sbx env run, for changes that only apply at creation
@@ -184,6 +185,15 @@ rk tenants --json        every tenant, for scripts
 ```
 
 `rk run` passes extra flags and anything after `--` on to `sbx env run`.
+
+`rk configure` starts from the definition as it is: workspace and additional workspaces
+(within the projects folder and `extraMounts`), kits, Claude account, template and agent. The
+name and tenant stay. Kits rk doesn't know about are offered as `(in definition)` so they can be
+kept or dropped. Changing the account swaps its entry in `secrets:` for the new account's
+default; keeping it leaves `secrets:` alone. Everything else in `sbxenv.yaml` (`env:`, other
+`sandboxOptions`, kit parameters, pinned refs, comments) is kept, and the result must pass the
+same rules as `rk ls` before it is saved. Kits and templates apply at creation, so it then
+offers `rk recreate` if the sandbox exists.
 
 `--json` prints an array (`[]` when empty). Paths are absolute, kits are the sources sbx gets
 (local kits as absolute paths), and `secrets` holds the names from the definition's `secrets:`

@@ -41,13 +41,7 @@ func recreateCmd() *cobra.Command {
 			if detach {
 				return a.recreate(*d, force)
 			}
-			if err := a.removeSandbox(*d, force); err != nil {
-				return err
-			}
-			u := core.LoadUsage(a.home)
-			u.Touch(d.Name, time.Now())
-			_ = u.Save(a.home)
-			return execve("sbx", "env", "run", d.Dir)
+			return a.recreateAndRun(*d, force)
 		},
 	}
 	c.Flags().BoolVar(&all, "all", false, "pick from every tenant")
@@ -109,6 +103,16 @@ func (a *app) removeSandbox(d core.Definition, force bool) error {
 		return fmt.Errorf("removing %s: %w", d.Name, err)
 	}
 	return nil
+}
+
+func (a *app) recreateAndRun(d core.Definition, force bool) error {
+	if err := a.removeSandbox(d, force); err != nil {
+		return err
+	}
+	u := core.LoadUsage(a.home)
+	u.Touch(d.Name, time.Now())
+	_ = u.Save(a.home)
+	return execve("sbx", "env", "run", d.Dir)
 }
 
 func (a *app) recreate(d core.Definition, force bool) error {

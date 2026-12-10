@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/charmbracelet/huh"
@@ -87,7 +88,7 @@ func (a *app) newWizard(o newOpts, given func(string) bool) error {
 	spec.Cmd = a.reg.Cmd
 
 	if kind == core.KindWorkspace {
-		ws, err := a.chooseWorkspace(*root, o.path, prompt("path"))
+		ws, err := a.chooseWorkspace(*root, o.path, "", prompt("path"))
 		if err != nil {
 			return err
 		}
@@ -146,23 +147,13 @@ func (a *app) newWizard(o newOpts, given func(string) bool) error {
 	if err != nil {
 		return err
 	}
-	if prompt("kit") && len(available) > 0 {
-		selected := map[string]bool{}
-		for _, k := range spec.Kits {
-			selected[k] = true
-		}
-		var opts []huh.Option[string]
-		for _, k := range available {
-			opts = append(opts, huh.NewOption(k.Label(), k.Path).Selected(selected[k.Path]))
-		}
-		if err := ask(huh.NewMultiSelect[string]().Title("Kits").Options(opts...).Value(&spec.Kits)); err != nil {
-			return err
-		}
+	if spec.Kits, err = chooseKits(available, spec.Kits, prompt("kit")); err != nil {
+		return err
 	}
 
 	done("Kits", kitNames(spec.Kits))
 
-	id, err := a.chooseIdentity(*root, o.identity, prompt("identity"))
+	id, err := a.chooseIdentity(*root, o.identity, "", prompt("identity"))
 	if err != nil {
 		return err
 	}
@@ -185,14 +176,8 @@ func (a *app) newWizard(o newOpts, given func(string) bool) error {
 		}
 		spec.Template = t.Ref
 	}
-	if prompt("template") && len(templates) > 0 {
-		opts := []huh.Option[string]{huh.NewOption("none", "")}
-		for _, t := range templates {
-			opts = append(opts, huh.NewOption(t.Name+"  "+t.Ref, t.Ref))
-		}
-		if err := ask(huh.NewSelect[string]().Title("Template").Options(opts...).Value(&spec.Template)); err != nil {
-			return err
-		}
+	if spec.Template, err = chooseTemplate(templates, spec.Template, prompt("template")); err != nil {
+		return err
 	}
 
 	done("Template", orNone(spec.Template))
@@ -233,9 +218,45 @@ func (a *app) newWizard(o newOpts, given func(string) bool) error {
 	return nil
 }
 
+func chooseKits(available []core.Kit, selected []string, interactive bool) ([]string, error) {
+	if !interactive || len(available) == 0 {
+		return selected, nil
+	}
+	var opts []huh.Option[string]
+	for _, k := range available {
+		opts = append(opts, huh.NewOption(k.Label(), k.Path).Selected(slices.Contains(selected, k.Path)))
+	}
+	if err := ask(huh.NewMultiSelect[string]().Title("Kits").Options(opts...).Value(&selected)); err != nil {
+		return nil, err
+	}
+	return selected, nil
+}
+
+func chooseTemplate(templates []core.Template, current string, interactive bool) (string, error) {
+	if !interactive {
+		return current, nil
+	}
+	opts := []huh.Option[string]{huh.NewOption("none", "")}
+	known := current == ""
+	for _, t := range templates {
+		opts = append(opts, huh.NewOption(t.Name+"  "+t.Ref, t.Ref))
+		known = known || t.Ref == current
+	}
+	if !known {
+		opts = append(opts, huh.NewOption(current, current))
+	}
+	if len(opts) == 1 {
+		return current, nil
+	}
+	if err := ask(huh.NewSelect[string]().Title("Template").Options(opts...).Value(&current)); err != nil {
+		return "", err
+	}
+	return current, nil
+}
+
 const otherPath = "\x00other"
 
-func (a *app) chooseWorkspace(root core.Root, given string, interactive bool) (string, error) {
+func (a *app) chooseWorkspace(root core.Root, given, current string, interactive bool) (string, error) {
 	projects := root.ProjectsDir(a.home)
 	validate := func(p string) error {
 		abs := core.ExpandHome(strings.TrimSpace(p), a.home)
@@ -264,12 +285,21 @@ func (a *app) chooseWorkspace(root core.Root, given string, interactive bool) (s
 		return resolve(given), nil
 	}
 	choices := core.WorkspaceChoices(root, a.home)
+	if current != "" && !slices.ContainsFunc(choices, func(c core.WorkspaceChoice) bool { return c.Path == current }) {
+		choices = append(choices, core.WorkspaceChoice{Path: current})
+	}
 	if !interactive {
+		if current != "" {
+			return current, nil
+		}
 		return projects, nil
 	}
 
-	cwd, _ := os.Getwd()
-	choice := core.PreselectWorkspace(choices, cwd)
+	choice := current
+	if choice == "" {
+		cwd, _ := os.Getwd()
+		choice = core.PreselectWorkspace(choices, cwd)
+	}
 	var opts []huh.Option[string]
 	for _, c := range choices {
 		label := filepath.Base(c.Path)
@@ -314,9 +344,12 @@ func existingSecrets() map[string]bool {
 	return core.ParseSecretNames(string(out))
 }
 
-func (a *app) chooseIdentity(root core.Root, given string, interactive bool) (*core.Identity, error) {
+func (a *app) chooseIdentity(root core.Root, given, current string, interactive bool) (*core.Identity, error) {
 	all := core.ListIdentities(a.reg, a.home)
 	selectable := core.SelectableIdentities(root, all, existingSecrets(), a.reg.IdentitySecrets)
+	if id := core.FindIdentity(all, current); id != nil && core.FindIdentity(selectable, current) == nil {
+		selectable = append(selectable, *id)
+	}
 	if given != "" {
 		id := core.FindIdentity(selectable, given)
 		if id == nil {
@@ -330,6 +363,9 @@ func (a *app) chooseIdentity(root core.Root, given string, interactive bool) (*c
 	choice := selectable[0].Name
 	if id := core.FindIdentity(selectable, root.Identity); id != nil {
 		choice = id.Name
+	}
+	if current != "" {
+		choice = current
 	}
 	if interactive && len(selectable) > 1 {
 		var opts []huh.Option[string]

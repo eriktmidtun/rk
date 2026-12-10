@@ -152,6 +152,11 @@ func loadDefinition(dir string, root Root, reg *Registry, home string) (Definiti
 	if err != nil {
 		return Definition{}, err
 	}
+	return parseDefinition(data, dir, root, reg, home)
+}
+
+func parseDefinition(data []byte, dir string, root Root, reg *Registry, home string) (Definition, error) {
+	path := filepath.Join(dir, EnvFile)
 	var f envFile
 	if err := yaml.Unmarshal(data, &f); err != nil {
 		return Definition{}, fmt.Errorf("%s: %w", path, err)

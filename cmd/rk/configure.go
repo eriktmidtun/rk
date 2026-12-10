@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/huh"
+	"github.com/charmbracelet/lipgloss"
 	"github.com/spf13/cobra"
 
 	"rk/internal/core"
@@ -107,12 +108,16 @@ func (a *app) configureWizard(d core.Definition, force bool) error {
 	if err != nil {
 		return err
 	}
-	if old, err := os.ReadFile(d.File()); err == nil && bytes.Equal(old, data) {
+	old, err := os.ReadFile(d.File())
+	if err != nil {
+		return err
+	}
+	if bytes.Equal(old, data) {
 		fmt.Println("no changes")
 		return nil
 	}
 	action := "save"
-	fmt.Printf("\n%s\n%s\n", core.CollapseHome(d.File(), a.home), indent(string(data)))
+	fmt.Printf("\n%s\n%s", diffHeader.Render(core.CollapseHome(d.File(), a.home)), renderDiff(core.Diff(string(old), string(data), 3)))
 	if err := ask(huh.NewSelect[string]().Title("Save this definition?").Options(
 		huh.NewOption("Save", "save"),
 		huh.NewOption("Save and edit in nvim", "edit"),
@@ -186,4 +191,29 @@ func (a *app) chooseAdditionalWorkspaces(root core.Root, workspace string, curre
 		return nil, err
 	}
 	return selected, nil
+}
+
+var (
+	diffHeader = lipgloss.NewStyle().Bold(true)
+	diffHunk   = lipgloss.NewStyle().Foreground(lipgloss.Color("6"))
+	diffRemove = lipgloss.NewStyle().Foreground(lipgloss.Color("1"))
+	diffAdd    = lipgloss.NewStyle().Foreground(lipgloss.Color("2"))
+)
+
+func renderDiff(lines []core.DiffLine) string {
+	var b strings.Builder
+	for _, l := range lines {
+		switch l.Op {
+		case core.DiffHunk:
+			b.WriteString(diffHunk.Render(l.Text))
+		case core.DiffRemove:
+			b.WriteString(diffRemove.Render("-" + l.Text))
+		case core.DiffAdd:
+			b.WriteString(diffAdd.Render("+" + l.Text))
+		default:
+			b.WriteString(" " + l.Text)
+		}
+		b.WriteString("\n")
+	}
+	return b.String()
 }

@@ -192,7 +192,8 @@ name and tenant stay. Kits rk doesn't know about are offered as `(in definition)
 kept or dropped. Changing the account swaps its entry in `secrets:` for the new account's
 default; keeping it leaves `secrets:` alone. Everything else in `sbxenv.yaml` (`env:`, other
 `sandboxOptions`, kit parameters, pinned refs, comments) is kept, and the result must pass the
-same rules as `rk ls` before it is saved. Kits and templates apply at creation, so it then
+same rules as `rk ls`. Before saving it shows the changes to `sbxenv.yaml` as a colored diff,
+like `git diff`. Kits and templates apply at creation, so it then
 offers `rk recreate` if the sandbox exists.
 
 `--json` prints an array (`[]` when empty). Paths are absolute, kits are the sources sbx gets

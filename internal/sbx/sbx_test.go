@@ -8,13 +8,13 @@ import (
 	"testing"
 )
 
-// Shape of sbx ls --json on the Mac, trimmed.
+// Shape of sbx ls --json from sbx 0.53.0, trimmed, with names changed.
 const lsJSON = `[
   {"name": "scratch", "id": "6d904176", "agent": "claude", "status": "stopped", "mounts": ["/home/me:/home/me"]},
   {"name": "claude-repo", "agent": "claude", "status": "running"}
 ]`
 
-// Shape of sbx secret ls --json on the Mac, trimmed.
+// Shape of sbx secret ls --json from sbx 0.53.0, trimmed, with names changed.
 const secretsJSON = `{
   "secrets": [
     {"scope": "claude-docs", "type": "service", "name": "github", "secret": "(stored)"},

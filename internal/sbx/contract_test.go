@@ -12,7 +12,8 @@ import (
 //
 //	RK_SBX_CONTRACT=1 go test ./internal/sbx -run Contract -v
 //
-// It only reads, apart from sbx env rm on a sandbox that doesn't exist.
+// It only reads, apart from sbx env rm on a sandbox that doesn't exist, and a throwaway global
+// secret rk-contract-<pid> that it stores and removes.
 func TestContract(t *testing.T) {
 	if os.Getenv("RK_SBX_CONTRACT") == "" {
 		t.Skip("set RK_SBX_CONTRACT=1 to test against the installed sbx")
@@ -59,6 +60,33 @@ func TestContract(t *testing.T) {
 		}
 		if err := RemoveEnv(dir, false); !errors.Is(err, ErrNotFound) {
 			t.Fatalf("want ErrNotFound, got %v", err)
+		}
+	})
+
+	t.Run("global secret round trip", func(t *testing.T) {
+		name := fmt.Sprintf("rk-contract-%d", os.Getpid())
+		if err := SetSecret(name, "dummy"); err != nil {
+			t.Fatal(err)
+		}
+		removed := false
+		defer func() {
+			if !removed {
+				_ = RemoveSecret(name)
+			}
+		}()
+		global, err := GlobalSecretNames()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !global[name] {
+			t.Errorf("%s is not listed with scope %q", name, GlobalScope)
+		}
+		if err := RemoveSecret(name); err != nil {
+			t.Fatalf("remove without a terminal: %v", err)
+		}
+		removed = true
+		if global, err = GlobalSecretNames(); err != nil || global[name] {
+			t.Errorf("%s is still there after RemoveSecret (%v)", name, err)
 		}
 	})
 

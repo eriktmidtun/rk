@@ -378,7 +378,7 @@ func (a *app) chooseIdentity(root core.Root, agent, given, current string, inter
 	}
 	// Without the list, accounts that only have a global secret would silently drop out, and the
 	// sandbox would fall back to logging in inside, which replaces the login for every sandbox.
-	secrets, err := sbx.SecretNames()
+	secrets, err := sbx.GlobalSecretNames()
 	if err != nil {
 		return nil, fmt.Errorf("cannot tell which accounts have a secret: %w", err)
 	}

@@ -314,7 +314,7 @@ func doctorCmd() *cobra.Command {
 				}
 			}
 			if len(core.ListIdentities(a.reg, a.home)) > 0 {
-				if secrets, err := sbx.SecretNames(); err != nil {
+				if secrets, err := sbx.GlobalSecretNames(); err != nil {
 					report(false, "list sbx secrets ("+err.Error()+")")
 				} else {
 					report(!secrets["anthropic"], "no global anthropic secret (it sends a second auth header next to an identity's; remove it with sbx secret rm anthropic)")

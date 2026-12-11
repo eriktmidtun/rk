@@ -74,7 +74,7 @@ removes the registry entry and its secret default, and asks before removing the 
 `sbx secret` (default no), since something outside rk may use it.
 
 `rk new` offers the accounts that are for the agent, allowed for the tenant and have a secret: a global
-`sbx secret` or a default in `identitySecrets`. If rk can't list sbx's secrets, it stops instead of
+`sbx secret` or a default in `identitySecrets`. A secret sbx stored for one sandbox doesn't count. If rk can't list sbx's secrets, it stops instead of
 leaving those accounts out.
 If there are none, the sandbox logs in from inside. If there are any, picking one is
 mandatory, because a login inside one sandbox would replace the login for all of them.
@@ -158,7 +158,8 @@ of `sbx env rm`. `rk doctor` warns when the installed sbx is not in `TestedVersi
 RK_SBX_CONTRACT=1 go test ./internal/sbx -run Contract -v
 ```
 
-It only reads, apart from `sbx env rm` on a sandbox that doesn't exist. If it passes, add the
+It only reads, apart from `sbx env rm` on a sandbox that doesn't exist and a throwaway global
+secret `rk-contract-<pid>` that it stores and removes again. If it passes, add the
 version it prints to `TestedVersions`. If it fails, the parser fixtures in
 `internal/sbx/sbx_test.go` are where to start.
 

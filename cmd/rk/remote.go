@@ -351,12 +351,12 @@ func (a *app) doctorRemotes(offline bool, report func(bool, string)) {
 			doctorNote("WARN", id.Name+": its kit requires no agent, so rk new does not offer it (add requires: [\"claude\"] to "+core.CollapseHome(id.Path, a.home)+")")
 		}
 	}
-	secrets, err := sbx.SecretNames()
+	secrets, err := sbx.Secrets()
 	if err != nil && (len(a.reg.RemoteIdentities) > 0 || len(a.defs) > 0) {
 		doctorNote("WARN", "could not list sbx secrets, so secrets are not checked: "+err.Error())
 	}
 	for _, k := range a.reg.RemoteIdentities {
-		if _, ok := a.reg.IdentitySecrets[k.Name]; !ok && secrets != nil && !secrets[k.Name] {
+		if _, ok := a.reg.IdentitySecrets[k.Name]; !ok && err == nil && !sbx.HasSecret(secrets, k.Name, sbx.GlobalScope) {
 			doctorNote("WARN", k.Name+": no secret (no global sbx secret and no identitySecrets default)")
 		}
 	}
@@ -365,8 +365,8 @@ func (a *app) doctorRemotes(offline bool, report func(bool, string)) {
 			continue
 		}
 		own, hasOwn := d.Secrets[d.Identity]
-		if !hasOwn && secrets != nil && !secrets[d.Identity] {
-			doctorNote("WARN", d.Name+": no secret for its "+core.AccountLabel(d.Agent)+" "+d.Identity+" (no secrets."+d.Identity+" entry and no global sbx secret)")
+		if !hasOwn && err == nil && !sbx.HasSecret(secrets, d.Identity, sbx.GlobalScope, d.Name) {
+			doctorNote("WARN", d.Name+": no secret for its "+core.AccountLabel(d.Agent)+" "+d.Identity+" (no secrets."+d.Identity+" entry, no global sbx secret and none stored for "+d.Name+")")
 		}
 		if def, ok := a.reg.IdentitySecrets[d.Identity]; ok && hasOwn && own != def {
 			doctorNote("info", d.Name+": secrets."+d.Identity+" differs from the identitySecrets default ("+own.Describe()+" vs "+def.Describe()+")")

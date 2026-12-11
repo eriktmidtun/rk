@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
+	"slices"
 	"strings"
 	"syscall"
 )
@@ -116,7 +117,10 @@ func SandboxNames() (map[string]bool, error) {
 	return names, nil
 }
 
-// Secret is one stored secret. Name is the credential service; Scope is global or a sandbox name.
+// GlobalScope is the scope of a secret every sandbox gets: sbx secret set NAME.
+const GlobalScope = "global"
+
+// Secret is one stored secret. Name is the credential service; Scope is GlobalScope or a sandbox name.
 type Secret struct {
 	Scope string `json:"scope"`
 	Type  string `json:"type"`
@@ -144,15 +148,26 @@ func ParseSecrets(out []byte) ([]Secret, error) {
 	return *list.Secrets, nil
 }
 
-// SecretNames lists the services that have a stored secret in any scope.
-func SecretNames() (map[string]bool, error) {
+// HasSecret reports whether service has a secret in one of scopes.
+func HasSecret(list []Secret, service string, scopes ...string) bool {
+	for _, s := range list {
+		if s.Name == service && slices.Contains(scopes, s.Scope) {
+			return true
+		}
+	}
+	return false
+}
+
+// GlobalSecretNames lists the services with a global secret. A secret stored for one sandbox
+// doesn't count: other sandboxes don't get it.
+func GlobalSecretNames() (map[string]bool, error) {
 	list, err := Secrets()
 	if err != nil {
 		return nil, err
 	}
 	names := map[string]bool{}
 	for _, s := range list {
-		if s.Name != "" {
+		if s.Scope == GlobalScope && s.Name != "" {
 			names[s.Name] = true
 		}
 	}
@@ -166,7 +181,9 @@ func SetSecret(name, value string) error {
 // PromptSecret lets sbx ask for the value itself.
 func PromptSecret(name string) error { return attached("secret", "set", name) }
 
-func RemoveSecret(name string) error { return combined(nil, "secret", "rm", name) }
+// RemoveSecret removes the global secret. -f skips the confirmation, which would otherwise be
+// cancelled without a terminal.
+func RemoveSecret(name string) error { return combined(nil, "secret", "rm", name, "-f") }
 
 func AllowedSources() ([]string, error) {
 	out, err := output("settings", "get", "kit.allowedSources")

@@ -18,7 +18,8 @@ const lsJSON = `[
 const secretsJSON = `{
   "secrets": [
     {"scope": "claude-docs", "type": "service", "name": "github", "secret": "(stored)"},
-    {"scope": "claude-repo-initech", "type": "service", "name": "initech", "secret": "(stored)"}
+    {"scope": "claude-repo-initech", "type": "service", "name": "initech", "secret": "(stored)"},
+    {"scope": "global", "type": "service", "name": "work", "secret": "(stored)"}
   ],
   "custom_secrets": [],
   "shadowed_services": [],
@@ -37,8 +38,11 @@ func TestParseList(t *testing.T) {
 
 func TestParseSecrets(t *testing.T) {
 	got, err := ParseSecrets([]byte(secretsJSON))
-	if err != nil || len(got) != 2 || got[1] != (Secret{Scope: "claude-repo-initech", Type: "service", Name: "initech"}) {
+	if err != nil || len(got) != 3 || got[1] != (Secret{Scope: "claude-repo-initech", Type: "service", Name: "initech"}) {
 		t.Fatalf("%+v %v", got, err)
+	}
+	if !HasSecret(got, "work", GlobalScope) || HasSecret(got, "initech", GlobalScope) || !HasSecret(got, "initech", GlobalScope, "claude-repo-initech") {
+		t.Error("HasSecret: a secret stored for one sandbox is not global")
 	}
 	if _, err := ParseSecrets([]byte(`{"items": []}`)); err == nil {
 		t.Error("want an error when the secrets field is gone")
@@ -88,7 +92,7 @@ func fakeSbx(t *testing.T, script string) {
 
 func TestErrorsCarrySbxOutput(t *testing.T) {
 	fakeSbx(t, "echo 'daemon not running' >&2; exit 1\n")
-	_, err := SecretNames()
+	_, err := GlobalSecretNames()
 	var e *Error
 	if !errors.As(err, &e) || !strings.Contains(err.Error(), "daemon not running") || !strings.Contains(err.Error(), "secret ls --json") {
 		t.Fatalf("err = %v", err)
@@ -109,6 +113,21 @@ func TestRemoveEnvNotFound(t *testing.T) {
 	fakeSbx(t, "echo removed; exit 0\n")
 	if err := RemoveEnv(t.TempDir(), false); err != nil {
 		t.Errorf("removed: err = %v", err)
+	}
+}
+
+func TestGlobalSecretNames(t *testing.T) {
+	fakeSbx(t, "cat <<'EOF'\n"+secretsJSON+"\nEOF\n")
+	got, err := GlobalSecretNames()
+	if err != nil || len(got) != 1 || !got["work"] {
+		t.Fatalf("%v %v", got, err)
+	}
+}
+
+func TestRemoveSecretSkipsConfirmation(t *testing.T) {
+	fakeSbx(t, "[ \"$*\" = 'secret rm work -f' ] || { echo \"got: $*\"; exit 1; }\n")
+	if err := RemoveSecret("work"); err != nil {
+		t.Fatal(err)
 	}
 }
 

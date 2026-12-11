@@ -283,7 +283,7 @@ func identityLsCmd() *cobra.Command {
 				fmt.Println("no identities in " + core.CollapseHome(a.reg.IdentityKitsDir(a.home), a.home) + "; create one with rk identity create or rk identity add-remote")
 				return nil
 			}
-			secrets, err := sbx.SecretNames()
+			secrets, err := sbx.GlobalSecretNames()
 			if err != nil {
 				fmt.Fprintln(os.Stderr, "warning: could not list sbx secrets:", err)
 			}
@@ -408,7 +408,7 @@ func (a *app) removeRemoteIdentity(id core.Identity, yes bool) error {
 		return err
 	}
 	done("Registry", "removed "+id.Name)
-	secrets, err := sbx.SecretNames()
+	secrets, err := sbx.GlobalSecretNames()
 	if err != nil {
 		fmt.Println(warnStyle.Render("could not list sbx secrets, so a global " + id.Name + " secret is left alone: " + err.Error()))
 	}

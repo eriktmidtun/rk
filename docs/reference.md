@@ -1,0 +1,116 @@
+# Command reference
+
+Every command, with what `--help` doesn't say. For the flags, run `rk <command> --help`.
+
+Notation: `<value>` is a value you fill in, `[...]` is optional, and `...` can repeat.
+Commands that take `[name]` show a picker when you leave the name out: the current tenant's
+sandboxes, most recently used first. Add `--all` to pick from every tenant.
+
+## Run sandboxes
+
+| Command | What it does |
+| --- | --- |
+| `rk [name]` | Same as `rk run`. |
+| `rk run [name] [flags] [-- args]` | Create the sandbox if needed, and attach (`sbx env run`). |
+| `rk plan [name]` | Show what `sbx env run` would change. |
+| `rk create [name]` | Create the sandbox without attaching. |
+| `rk exec [name] -- <cmd>` | Run a command in the sandbox. |
+| `rk shell [name]` | Open a login shell in a running sandbox (`sbx exec -it <name> bash -il`). |
+
+`run`, `plan`, `create` and `exec` pass any other flags, and everything after `--`, on to
+`sbx env <command>`. If the first word of `rk <word>` is no sandbox but close to a command, rk
+suggests the command (`rk lss` → `did you mean rk ls?`). This also works one level down
+(`rk identity lss`).
+
+## Manage definitions
+
+| Command | What it does |
+| --- | --- |
+| `rk new` | Wizard for a new definition. Each step is prefilled; Enter accepts it. Flags answer steps up front, and `--yes` accepts every default. |
+| `rk configure [name]` | The `rk new` steps, prefilled from an existing definition. Shows a diff, saves, and offers `rk recreate`. |
+| `rk edit [name]` | Open the definition's `sbxenv.yaml` in `$VISUAL`, `$EDITOR` or `nvim`. |
+| `rk recreate [name]` | Remove the sandbox and create it again, for changes that only apply at creation. `--detach` creates it without attaching. |
+| `rk rm [name]` | Remove the sandbox, which is fine if it never existed, then ask whether to delete the definition too. `--definition` deletes it without asking. |
+| `rk ls` | List valid definitions across all tenants. `--json` for scripts. |
+| `rk pick` | Pick a sandbox and print its name. `--web` prints the current tenant's `claude-web` without asking. |
+| `rk which <path>` | Print the sandbox whose workspace contains `<path>` (the deepest match). |
+
+The `rk new` steps are agent, tenant, kind, workspace, name, kits, account and template:
+
+- **Agent:** only Claude Code for now.
+- **Kind:** `workspace` mounts a folder from the projects folder; `web` has no workspace and an
+  open network.
+
+`rk configure` keeps the name and tenant. A kit in the definition that rk doesn't know is shown
+as `(in definition)`, so you can keep it or drop it. Changing the account swaps its `secrets:`
+entry for the new account's default.
+
+## Tenants
+
+| Command | What it does |
+| --- | --- |
+| `rk init <tenant>` | Create the tenant's folders, a git repo for its definitions, and the `claude-projects` and `claude-web` definitions, and register it. Safe to rerun: existing folders and definitions are kept. |
+| `rk tenants` | List tenants and their folders, marking missing ones. `--json` for scripts. |
+
+## Accounts
+
+| Command | What it does |
+| --- | --- |
+| `rk identity create [name]` | Create a Claude account and its secret. |
+| `rk identity add-remote <name> <source>` | Register an account that sbx loads from git or a registry. |
+| `rk identity ls` | List accounts: agent, domain or source, secret, and which definitions use them. |
+| `rk identity test [name]` | Check the token from the host and through the proxy in each sandbox that uses it. |
+| `rk identity rm [name]` | Delete a local account and its secret, or unregister a remote one. |
+
+`rk id` is short for `rk identity`. See [accounts.md](accounts.md).
+
+## Kits and templates
+
+| Command | What it does |
+| --- | --- |
+| `rk setup` | Link the repository's `kits/` into `~/.sbx/kits`. Run it from the repository, or pass `--from <repo>/kits`. |
+| `rk kit add-remote <name> <source>` | Register a kit that sbx loads from git or a registry. |
+| `rk kit rm <name>` | Unregister a remote kit. |
+| `rk template build <name>` | Build `templates/<name>/Dockerfile`, load it into sbx, and offer to recreate the sandboxes that use it. |
+| `rk template ls` | List templates and how many sandboxes use each. |
+
+See [kits.md](kits.md).
+
+## Other
+
+| Command | What it does |
+| --- | --- |
+| `rk doctor` | Check tools, the sbx version, tenants, definitions, kits, accounts and secrets. `--offline` skips the network checks. |
+| `rk completion <shell>` | Print a completion script for bash, zsh, fish or powershell. |
+
+## JSON output
+
+`rk ls --json` and `rk tenants --json` print an array, or `[]` when there is nothing:
+
+- Paths are absolute.
+- `kits` are the sources sbx gets, with local kits as absolute paths.
+- `secrets` holds the names in the definition's `secrets:` block, sorted.
+- Definitions that break a rule are left out, and reported on stderr.
+
+```json
+[{"name": "claude-repo-globex", "tenant": "globex", "dir": "/home/me/work/globex/sandboxes/claude-repo-globex",
+  "agent": "claude", "workspace": "/home/me/work/globex/code/repo", "additionalWorkspaces": ["/home/me/.config/shared-tool"],
+  "kits": ["/home/me/.sbx/kits/claude-home", "git+ssh://git@github.com/initech/sbx-kit-initech.git"],
+  "identity": "initech", "template": "", "secrets": ["initech"]}]
+```
+
+```json
+[{"name": "globex", "projects": "/home/me/work/globex/code", "sbx": "/home/me/work/globex/sandboxes",
+  "extraMounts": ["/home/me/.config/shared-tool"], "identity": "", "identities": [], "default": false}]
+```
+
+## Exit status
+
+| Code | Meaning |
+| --- | --- |
+| 0 | Success |
+| 1 | An error, a problem found by `rk doctor`, or an unknown command |
+| 130 | You cancelled a prompt (Ctrl-C or Esc) |
+
+`rk run`, `plan`, `create`, `exec`, `shell` and `edit` replace themselves with `sbx` or your
+editor, so their exit status is that program's.

@@ -1,0 +1,52 @@
+# Contributing
+
+Issues and pull requests are welcome.
+
+## Build and test
+
+```sh
+go build ./...
+go test ./...
+go install ./cmd/rk
+```
+
+The tests never call the real sbx: they use fixtures and a fake `sbx` script. Set `RK_HOME` to a
+scratch folder to try rk without touching your own setup.
+
+## Layout
+
+- `cmd/rk/`: the commands and the interactive wizards.
+- `internal/core/`: the logic, with no sbx calls: the registry, definitions, the rules, kits,
+  accounts and agents.
+- `internal/sbx/`: every call to the `sbx` CLI, and the parsing of its output.
+- `kits/`: the shared kits that `rk setup` links into `~/.sbx/kits`.
+- `docs/`: the reference documentation linked from the README.
+
+## After upgrading sbx
+
+All sbx calls live in `internal/sbx`:
+
+- **Read as JSON:** `sbx ls --json` and `sbx secret ls --json`.
+- **Read as text:** the list in `sbx settings get kit.allowedSources`, and the "not found"
+  message of `sbx env rm`. Both are more likely to break when sbx changes.
+
+`rk doctor` warns when the installed sbx isn't in `TestedVersions` (`internal/sbx/version.go`).
+After an upgrade, run the contract test against the real sbx:
+
+```sh
+RK_SBX_CONTRACT=1 go test ./internal/sbx -run Contract -v
+```
+
+It changes almost nothing. It runs `sbx env rm` on a sandbox that doesn't exist, and stores and
+removes a throwaway global secret, `rk-contract-<pid>`.
+
+- **If it passes:** add the version it prints to `TestedVersions`.
+- **If it fails:** start from the parser fixtures in `internal/sbx/sbx_test.go`.
+
+## Documentation
+
+- Keep the README short: what rk is, install, quick start, and the common tasks. Details go in
+  `docs/`.
+- When you add or rename a command, update `docs/reference.md`. A test checks that it lists
+  every command.
+- Examples show real output: run them against a scratch `RK_HOME`.

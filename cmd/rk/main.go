@@ -178,10 +178,14 @@ func suggestSubcommands(c *cobra.Command) {
 	}
 }
 
-func main() {
+func newRootCmd() *cobra.Command {
 	root := &cobra.Command{
 		Use:           "rk",
-		Short:         "Open and manage Docker Sandboxes defined in per-tenant sbxenv.yaml folders",
+		Short:         "Run Docker Sandboxes per client: each tenant's sandboxes, folders and accounts stay apart",
+		Long: "Run Docker Sandboxes per client: each tenant's sandboxes, folders and accounts stay apart.\n\n" +
+			"rk finds, creates and runs sbx definitions (sbxenv.yaml) from any folder. Run rk with no\n" +
+			"arguments to pick a sandbox of the tenant you are in and attach to it.\n\n" +
+			"Docs: https://github.com/eriktmidtun/rake#readme",
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -206,7 +210,11 @@ func main() {
 		editCmd(), configureCmd(), lsCmd(), pickCmd(), whichCmd(), newCmd(), initCmd(), tenantsCmd(), doctorCmd(), templateCmd(), recreateCmd(), setupCmd(), identityCmd(), kitCmd(), shellCmd(),
 	)
 	suggestSubcommands(root)
-	if err := root.Execute(); err != nil {
+	return root
+}
+
+func main() {
+	if err := newRootCmd().Execute(); err != nil {
 		if errors.Is(err, huh.ErrUserAborted) {
 			os.Exit(130)
 		}

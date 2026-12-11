@@ -131,13 +131,13 @@ func addRemoteCmd(identity bool) *cobra.Command {
 	var org bool
 	var agent string
 	var sf secretFlags
-	what, list := "kit", "remoteKits"
+	what, list := "a kit", "remoteKits"
 	if identity {
-		what, list = "identity", "remoteIdentities"
+		what, list = "an identity", "remoteIdentities"
 	}
 	c := &cobra.Command{
 		Use:   "add-remote <name> <source>",
-		Short: "Register a " + what + " that sbx loads from git or a registry",
+		Short: "Register " + what + " that sbx loads from git or a registry",
 		Long: "Adds <name> to " + list + " in ~/" + core.RegistryFile + " so rk new offers it. The source is a\n" +
 			"git+ssh://, git+https:// or registry reference and is passed to sbx as is; pin it with ?ref=.\n" +
 			"rk checks that git sources are reachable and asks before adding the source to sbx's\n" +

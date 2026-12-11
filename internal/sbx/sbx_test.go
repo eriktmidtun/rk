@@ -18,7 +18,7 @@ const lsJSON = `[
 const secretsJSON = `{
   "secrets": [
     {"scope": "claude-docs", "type": "service", "name": "github", "secret": "(stored)"},
-    {"scope": "global", "type": "service", "name": "initech", "secret": "(stored)"}
+    {"scope": "claude-repo-initech", "type": "service", "name": "initech", "secret": "(stored)"}
   ],
   "custom_secrets": [],
   "shadowed_services": [],
@@ -37,7 +37,7 @@ func TestParseList(t *testing.T) {
 
 func TestParseSecrets(t *testing.T) {
 	got, err := ParseSecrets([]byte(secretsJSON))
-	if err != nil || len(got) != 2 || got[1] != (Secret{Scope: "global", Type: "service", Name: "initech"}) {
+	if err != nil || len(got) != 2 || got[1] != (Secret{Scope: "claude-repo-initech", Type: "service", Name: "initech"}) {
 		t.Fatalf("%+v %v", got, err)
 	}
 	if _, err := ParseSecrets([]byte(`{"items": []}`)); err == nil {

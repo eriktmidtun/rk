@@ -153,6 +153,31 @@ func suggestCommand(root *cobra.Command, args []string) error {
 	return fmt.Errorf("%q is neither a command nor a sandbox; did you mean rk %s?", args[0], strings.Join(suggestions, " or rk "))
 }
 
+// suggestSubcommands makes a command group such as rk identity fail on an unknown subcommand,
+// with a suggestion, instead of printing its help and exiting 0.
+func suggestSubcommands(c *cobra.Command) {
+	for _, sub := range c.Commands() {
+		suggestSubcommands(sub)
+	}
+	if !c.HasParent() || !c.HasSubCommands() || c.Runnable() {
+		return
+	}
+	c.Args = cobra.ArbitraryArgs
+	c.RunE = func(cmd *cobra.Command, args []string) error {
+		if len(args) == 0 {
+			return cmd.Help()
+		}
+		if cmd.SuggestionsMinimumDistance <= 0 {
+			cmd.SuggestionsMinimumDistance = 2
+		}
+		path := cmd.CommandPath()
+		if s := cmd.SuggestionsFor(args[0]); len(s) > 0 {
+			return fmt.Errorf("%s has no command %q; did you mean %s %s?", path, args[0], path, strings.Join(s, " or "+path+" "))
+		}
+		return fmt.Errorf("%s has no command %q; see %s --help", path, args[0], path)
+	}
+}
+
 func main() {
 	root := &cobra.Command{
 		Use:           "rk",
@@ -180,6 +205,7 @@ func main() {
 		envCmd("exec", "Run a command in the sandbox: rk exec <name> -- <cmd>"),
 		editCmd(), configureCmd(), lsCmd(), pickCmd(), whichCmd(), newCmd(), initCmd(), tenantsCmd(), doctorCmd(), templateCmd(), recreateCmd(), setupCmd(), identityCmd(), kitCmd(), shellCmd(),
 	)
+	suggestSubcommands(root)
 	if err := root.Execute(); err != nil {
 		if errors.Is(err, huh.ErrUserAborted) {
 			os.Exit(130)

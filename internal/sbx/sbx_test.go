@@ -96,9 +96,19 @@ func TestErrorsCarrySbxOutput(t *testing.T) {
 }
 
 func TestRemoveEnvNotFound(t *testing.T) {
-	fakeSbx(t, "echo 'Error: sandbox \"x\" not found' >&2; exit 1\n")
-	if err := RemoveEnv(t.TempDir(), false); !errors.Is(err, ErrNotFound) {
-		t.Fatalf("err = %v", err)
+	for _, script := range []string{
+		// sbx 0.53.0 exits 0.
+		"echo \"error: sandbox 'rk-contract-1' not found\" >&2; echo '  try: sbx ls' >&2; exit 0\n",
+		"echo 'Error: sandbox \"x\" not found' >&2; exit 1\n",
+	} {
+		fakeSbx(t, script)
+		if err := RemoveEnv(t.TempDir(), false); !errors.Is(err, ErrNotFound) {
+			t.Errorf("%s: err = %v", script, err)
+		}
+	}
+	fakeSbx(t, "echo removed; exit 0\n")
+	if err := RemoveEnv(t.TempDir(), false); err != nil {
+		t.Errorf("removed: err = %v", err)
 	}
 }
 

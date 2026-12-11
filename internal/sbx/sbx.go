@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"regexp"
 	"strings"
 	"syscall"
 )
@@ -208,7 +209,7 @@ func RemoveTemplate(ref string) { _ = combined(nil, "template", "rm", ref) }
 func CreateEnv(dir string) error { return attached("env", "create", dir) }
 
 // RemoveEnv tees sbx's output rather than capturing it, so its approval prompt stays visible. It
-// returns ErrNotFound when the sandbox doesn't exist.
+// returns ErrNotFound when the sandbox doesn't exist, which sbx 0.53 reports with exit status 0.
 func RemoveEnv(dir string, force bool) error {
 	args := []string{"env", "rm"}
 	if force {
@@ -220,18 +221,18 @@ func RemoveEnv(dir string, force bool) error {
 	cmd.Stdin = os.Stdin
 	cmd.Stdout = io.MultiWriter(os.Stdout, &out)
 	cmd.Stderr = io.MultiWriter(os.Stderr, &out)
-	if err := cmd.Run(); err != nil {
-		if IsNotFound(out.String()) {
-			return ErrNotFound
-		}
+	err := cmd.Run()
+	if notFoundRe.MatchString(out.String()) || (err != nil && strings.Contains(out.String(), "not found")) {
+		return ErrNotFound
+	}
+	if err != nil {
 		return &Error{Args: args, Err: err}
 	}
 	return nil
 }
 
-// IsNotFound recognises sbx env rm's message for a sandbox that doesn't exist; it has no
-// machine-readable form.
-func IsNotFound(out string) bool { return strings.Contains(out, "not found") }
+// notFoundRe is sbx env rm's message for a sandbox that doesn't exist; it has no machine-readable form.
+var notFoundRe = regexp.MustCompile(`sandbox '[^']*' not found`)
 
 // EnvArgs is the sbx env <sub> command line for a definition folder.
 func EnvArgs(sub string, flags []string, dir string, rest []string) []string {

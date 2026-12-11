@@ -218,4 +218,4 @@ rk is pre-1.0: commands, flags and file formats may still change.
 
 ## License
 
-No license has been chosen yet, so default copyright applies.
+MIT. See [LICENSE](LICENSE).

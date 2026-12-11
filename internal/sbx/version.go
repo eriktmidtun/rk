@@ -22,7 +22,7 @@ func ParseVersion(out string) string {
 
 func Version() (string, error) {
 	var firstErr error
-	for _, args := range [][]string{{"version"}, {"--version"}} {
+	for _, args := range [][]string{{"--version"}, {"version"}} {
 		out, err := output(args...)
 		if err != nil {
 			if firstErr == nil {

@@ -62,10 +62,11 @@ func TestParseAllowedSources(t *testing.T) {
 
 func TestParseVersion(t *testing.T) {
 	for out, want := range map[string]string{
-		"sbx version v0.9.2 (abc123)\n": "0.9.2",
-		"0.10.0\n":                      "0.10.0",
-		"Client: 1.2.3-beta.1":          "1.2.3",
-		"dev build":                     "",
+		"sbx version v0.53.0 2c62838074738845f8f1096ff5f8920df61152fb\n": "0.53.0",
+		"sbx version v0.9.2 (abc123)\n":                                  "0.9.2",
+		"0.10.0\n":                                                       "0.10.0",
+		"Client: 1.2.3-beta.1":                                           "1.2.3",
+		"dev build":                                                      "",
 	} {
 		if got := ParseVersion(out); got != want {
 			t.Errorf("%q: got %q want %q", out, got, want)
@@ -101,8 +102,8 @@ func TestRemoveEnvNotFound(t *testing.T) {
 	}
 }
 
-func TestVersionFallsBackToFlag(t *testing.T) {
-	fakeSbx(t, "[ \"$1\" = --version ] && echo 'sbx 1.4.0' && exit 0; exit 2\n")
+func TestVersionFallsBackToSubcommand(t *testing.T) {
+	fakeSbx(t, "[ \"$1\" = version ] && echo 'sbx 1.4.0' && exit 0; exit 2\n")
 	if v, err := Version(); err != nil || v != "1.4.0" {
 		t.Fatalf("%q %v", v, err)
 	}

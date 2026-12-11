@@ -12,6 +12,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"rk/internal/core"
+	"rk/internal/sbx"
 )
 
 func identityTestCmd() *cobra.Command {
@@ -44,7 +45,9 @@ func identityTestCmd() *cobra.Command {
 			}
 			var existing map[string]bool
 			if !hostOnly {
-				existing = existingSandboxes()
+				if existing, err = sbx.SandboxNames(); err != nil {
+					fmt.Println(warnStyle.Render("could not list sandboxes, so only --sandbox ones are tested: " + err.Error()))
+				}
 			}
 			failed := 0
 			for i, id := range ids {
@@ -177,7 +180,7 @@ func probeFromHost(token string) core.ProbeVerdict {
 }
 
 func probeInSandbox(sandbox string) core.ProbeVerdict {
-	out, err := exec.Command("sbx", append([]string{"exec", sandbox}, core.ProbeCurlArgs()...)...).CombinedOutput()
+	out, err := sbx.ExecOutput(sandbox, core.ProbeCurlArgs()...)
 	status, body, perr := core.ParseCurlProbe(string(out))
 	if perr != nil {
 		if err != nil {

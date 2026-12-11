@@ -14,22 +14,15 @@ import (
 	"github.com/spf13/cobra"
 
 	"rk/internal/core"
+	"rk/internal/sbx"
 )
 
 const reachTimeout = 10 * time.Second
 
-func allowedSources() ([]string, error) {
-	out, err := exec.Command("sbx", "settings", "get", "kit.allowedSources").CombinedOutput()
-	if err != nil {
-		return nil, fmt.Errorf("sbx settings get kit.allowedSources: %s", strings.TrimSpace(string(out)))
-	}
-	return core.ParseAllowedSources(string(out))
-}
-
 // ensureAllowed asks before widening kit.allowedSources. The setting is replaced as a whole, so the
 // current list is read first and the new entry appended to it.
 func ensureAllowed(src string, org bool) {
-	list, err := allowedSources()
+	list, err := sbx.AllowedSources()
 	entry := core.AllowEntry(src, org)
 	if err != nil {
 		fmt.Println(warnStyle.Render("could not read kit.allowedSources: " + err.Error()))
@@ -49,8 +42,8 @@ func ensureAllowed(src string, org bool) {
 		fmt.Println(warnStyle.Render("not allowlisted; sbx refuses this kit until kit.allowedSources covers " + entry))
 		return
 	}
-	if out, err := exec.Command("sbx", "settings", "set", "kit.allowedSources", jsonList(next)).CombinedOutput(); err != nil {
-		fmt.Println(warnStyle.Render("could not update kit.allowedSources: " + strings.TrimSpace(string(out))))
+	if err := sbx.SetAllowedSources(next); err != nil {
+		fmt.Println(warnStyle.Render("could not update kit.allowedSources: " + err.Error()))
 		fmt.Println("  run: sbx settings set kit.allowedSources '" + jsonList(next) + "'")
 		return
 	}
@@ -136,6 +129,7 @@ func nonEmpty(s string) error {
 
 func addRemoteCmd(identity bool) *cobra.Command {
 	var org bool
+	var agent string
 	var sf secretFlags
 	what, list := "kit", "remoteKits"
 	if identity {
@@ -157,6 +151,11 @@ func addRemoteCmd(identity bool) *cobra.Command {
 			name, src := args[0], strings.TrimSpace(args[1])
 			if err := core.ValidateIdentityName(name); err != nil {
 				return err
+			}
+			if identity {
+				if err := core.CheckAgent(agent); err != nil {
+					return err
+				}
 			}
 			if err := core.ValidRemoteSource(src); err != nil {
 				return err
@@ -188,7 +187,11 @@ func addRemoteCmd(identity bool) *cobra.Command {
 			}
 			ensureAllowed(src, org)
 
-			a.reg.AddRemote(identity, core.RemoteKit{Name: name, Source: src})
+			k := core.RemoteKit{Name: name, Source: src}
+			if identity {
+				k.Agent = agent
+			}
+			a.reg.AddRemote(identity, k)
 			if identity {
 				kind, s, err := chooseSecretSource(sf, true, false, "Where does the secret come from?")
 				if err != nil {
@@ -207,13 +210,13 @@ func addRemoteCmd(identity bool) *cobra.Command {
 					done("Secret", s.Describe()+" (copied into new definitions)")
 				case secretGlobal:
 					fmt.Println("sbx asks for the secret now (service " + name + "):")
-					if err := runAttached("sbx", "secret", "set", name); err != nil {
+					if err := sbx.PromptSecret(name); err != nil {
 						fmt.Println(warnStyle.Render("could not store it; run sbx secret set " + name))
 					}
 				default:
 					fmt.Println("No secret yet: add one with sbx secret set " + name + ", or a secrets." + name + " entry in a definition.")
 				}
-				fmt.Println("\nThe name must be the credential service the kit asks for. rk new offers " + name + " at the Claude account step.")
+				fmt.Println("\nThe name must be the credential service the kit asks for. rk new offers " + name + " at the " + core.AccountLabel(agent) + " step.")
 			} else {
 				if err := a.reg.Save(a.home); err != nil {
 					return err
@@ -227,6 +230,8 @@ func addRemoteCmd(identity bool) *cobra.Command {
 	c.Flags().BoolVar(&org, "allow-org", false, "allowlist the whole owner (github.com/org/) instead of only this repository")
 	if identity {
 		sf.register(c)
+		c.Flags().StringVar(&agent, "agent", core.DefaultAgent, "agent the identity is for (only claude is supported for now)")
+		_ = c.RegisterFlagCompletionFunc("agent", completeAgents)
 	}
 	return c
 }
@@ -320,7 +325,7 @@ func (a *app) doctorRemotes(offline bool, report func(bool, string)) {
 				}
 			}
 		}
-		if allowed, err := allowedSources(); err != nil {
+		if allowed, err := sbx.AllowedSources(); err != nil {
 			doctorNote("WARN", "could not read kit.allowedSources: "+err.Error())
 		} else {
 			for _, k := range remotes {
@@ -341,7 +346,15 @@ func (a *app) doctorRemotes(offline bool, report func(bool, string)) {
 		}
 	}
 
-	secrets := existingSecrets()
+	for _, id := range core.ListIdentities(a.reg, a.home) {
+		if id.Agent == "" {
+			doctorNote("WARN", id.Name+": its kit requires no agent, so rk new does not offer it (add requires: [\"claude\"] to "+core.CollapseHome(id.Path, a.home)+")")
+		}
+	}
+	secrets, err := sbx.SecretNames()
+	if err != nil && (len(a.reg.RemoteIdentities) > 0 || len(a.defs) > 0) {
+		doctorNote("WARN", "could not list sbx secrets, so secrets are not checked: "+err.Error())
+	}
 	for _, k := range a.reg.RemoteIdentities {
 		if _, ok := a.reg.IdentitySecrets[k.Name]; !ok && secrets != nil && !secrets[k.Name] {
 			doctorNote("WARN", k.Name+": no secret (no global sbx secret and no identitySecrets default)")
@@ -353,7 +366,7 @@ func (a *app) doctorRemotes(offline bool, report func(bool, string)) {
 		}
 		own, hasOwn := d.Secrets[d.Identity]
 		if !hasOwn && secrets != nil && !secrets[d.Identity] {
-			doctorNote("WARN", d.Name+": no secret for its Claude account "+d.Identity+" (no secrets."+d.Identity+" entry and no global sbx secret)")
+			doctorNote("WARN", d.Name+": no secret for its "+core.AccountLabel(d.Agent)+" "+d.Identity+" (no secrets."+d.Identity+" entry and no global sbx secret)")
 		}
 		if def, ok := a.reg.IdentitySecrets[d.Identity]; ok && hasOwn && own != def {
 			doctorNote("info", d.Name+": secrets."+d.Identity+" differs from the identitySecrets default ("+own.Describe()+" vs "+def.Describe()+")")

@@ -1,19 +1,16 @@
 package main
 
 import (
-	"bytes"
+	"errors"
 	"fmt"
-	"io"
-	"os"
-	"os/exec"
 	"path/filepath"
-	"strings"
 	"time"
 
 	"github.com/charmbracelet/huh"
 	"github.com/spf13/cobra"
 
 	"rk/internal/core"
+	"rk/internal/sbx"
 )
 
 func recreateCmd() *cobra.Command {
@@ -80,20 +77,9 @@ func confirmRecreate(defs []core.Definition) (bool, error) {
 	return ok, err
 }
 
-// sbx's output is teed rather than captured so its approval prompt stays
-// visible; the copy is only used to recognise "not found".
 func (a *app) removeSandbox(d core.Definition, force bool) error {
-	args := []string{"env", "rm"}
-	if force {
-		args = append(args, "--force")
-	}
-	var out bytes.Buffer
-	cmd := exec.Command("sbx", append(args, d.Dir)...)
-	cmd.Stdin = os.Stdin
-	cmd.Stdout = io.MultiWriter(os.Stdout, &out)
-	cmd.Stderr = io.MultiWriter(os.Stderr, &out)
-	if err := cmd.Run(); err != nil {
-		if strings.Contains(out.String(), "not found") {
+	if err := sbx.RemoveEnv(d.Dir, force); err != nil {
+		if errors.Is(err, sbx.ErrNotFound) {
 			fmt.Println("no sandbox named " + d.Name + " exists, so there is nothing to remove in sbx")
 			return nil
 		}
@@ -112,14 +98,14 @@ func (a *app) recreateAndRun(d core.Definition, force bool) error {
 	u := core.LoadUsage(a.home)
 	u.Touch(d.Name, time.Now())
 	_ = u.Save(a.home)
-	return execve("sbx", "env", "run", d.Dir)
+	return sbx.Replace(sbx.EnvArgs("run", nil, d.Dir, nil)...)
 }
 
 func (a *app) recreate(d core.Definition, force bool) error {
 	if err := a.removeSandbox(d, force); err != nil {
 		return err
 	}
-	if err := runAttached("sbx", "env", "create", d.Dir); err != nil {
+	if err := sbx.CreateEnv(d.Dir); err != nil {
 		return fmt.Errorf("creating %s: %w", d.Name, err)
 	}
 	return nil

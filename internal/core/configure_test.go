@@ -103,6 +103,7 @@ func TestReconfigureKeepsUnmanagedFields(t *testing.T) {
 	c.Secrets = IdentitySecrets(d.Secrets, d.Identity, "initech", reg.IdentitySecrets)
 	c.Template = ""
 	c.Agent = "codex"
+	reg.RemoteIdentities[0].Agent = "codex"
 	c.AdditionalWorkspaces = []string{filepath.Join(home, ".config/shared-tool")}
 
 	got := reconfigure(t, home, reg, d, c)

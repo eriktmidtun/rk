@@ -13,6 +13,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"rk/internal/core"
+	"rk/internal/sbx"
 )
 
 func envCmd(sub, short string) *cobra.Command {
@@ -78,17 +79,14 @@ func envCommand(sub string, args []string) error {
 		u.Touch(d.Name, time.Now())
 		_ = u.Save(a.home)
 	}
-	argv := append([]string{"env", sub}, e.flags...)
-	argv = append(argv, d.Dir)
-	argv = append(argv, e.rest...)
-	return execve("sbx", argv...)
+	return sbx.Replace(sbx.EnvArgs(sub, e.flags, d.Dir, e.rest)...)
 }
 
 func editCmd() *cobra.Command {
 	var all bool
 	c := &cobra.Command{
 		Use:               "edit [name]",
-		Short:             "Open a sandbox's sbxenv.yaml in nvim",
+		Short:             "Open a sandbox's sbxenv.yaml in $VISUAL, $EDITOR or nvim",
 		Args:              cobra.MaximumNArgs(1),
 		ValidArgsFunction: completeSandboxes,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -104,7 +102,7 @@ func editCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return execve("nvim", d.File())
+			return edit(d.File())
 		},
 	}
 	c.Flags().BoolVar(&all, "all", false, "pick from every tenant")
@@ -248,6 +246,24 @@ func tenantsCmd() *cobra.Command {
 	return c
 }
 
+func doctorVersion(report func(bool, string)) {
+	v, err := sbx.Version()
+	switch {
+	case err != nil:
+		report(false, "sbx version ("+err.Error()+")")
+	case sbx.Tested(v):
+		report(true, "sbx "+v+" is a version rk is tested with")
+	default:
+		tested := "none yet"
+		if len(sbx.TestedVersions) > 0 {
+			tested = strings.Join(sbx.TestedVersions, ", ")
+		}
+		doctorNote("WARN", "sbx "+v+" is not a version rk is tested with (tested: "+tested+")")
+		fmt.Println("      from the rk repository: RK_SBX_CONTRACT=1 go test ./internal/sbx -run Contract -v")
+		fmt.Println("      and if it passes, add " + v + " to TestedVersions in internal/sbx/version.go")
+	}
+}
+
 func existMark(label, path string) string {
 	if _, err := os.Stat(path); err != nil {
 		return label + " (missing)"
@@ -271,9 +287,15 @@ func doctorCmd() *cobra.Command {
 				}
 				fmt.Printf("%s %s\n", mark, msg)
 			}
-			for _, tool := range []string{"sbx", "nvim", "git", "docker"} {
+			for _, tool := range []string{"sbx", "git", "docker"} {
 				_, err := lookPath(tool)
 				report(err == nil, "found "+tool)
+			}
+			ed := editor()
+			_, err := lookPath(ed[0])
+			report(err == nil, "found editor "+ed[0]+" ($VISUAL, $EDITOR or nvim)")
+			if sbx.Available() {
+				doctorVersion(report)
 			}
 			a, err := load()
 			if err != nil {
@@ -291,8 +313,12 @@ func doctorCmd() *cobra.Command {
 					report(err == nil, fmt.Sprintf("%s: %s exists", r.Tenant, core.CollapseHome(p, a.home)))
 				}
 			}
-			if secrets := existingSecrets(); secrets != nil && len(core.ListIdentities(a.reg, a.home)) > 0 {
-				report(!secrets["anthropic"], "no global anthropic secret (it sends a second auth header next to an identity's; remove it with sbx secret rm anthropic)")
+			if len(core.ListIdentities(a.reg, a.home)) > 0 {
+				if secrets, err := sbx.SecretNames(); err != nil {
+					report(false, "list sbx secrets ("+err.Error()+")")
+				} else {
+					report(!secrets["anthropic"], "no global anthropic secret (it sends a second auth header next to an identity's; remove it with sbx secret rm anthropic)")
+				}
 			}
 			a.doctorRemotes(offline, report)
 			broken := core.BrokenKitLinks(core.SharedKitsDir(a.home))

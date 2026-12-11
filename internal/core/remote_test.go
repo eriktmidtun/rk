@@ -74,18 +74,6 @@ func TestAllowlist(t *testing.T) {
 	}
 }
 
-func TestParseAllowedSources(t *testing.T) {
-	for _, out := range []string{`["docker.io/","github.com/initech/"]`, "kit.allowedSources = [\"docker.io/\", \"github.com/initech/\"]\n"} {
-		got, err := ParseAllowedSources(out)
-		if err != nil || strings.Join(got, ",") != "docker.io/,github.com/initech/" {
-			t.Errorf("%q: %v %v", out, got, err)
-		}
-	}
-	if _, err := ParseAllowedSources("not set"); err == nil {
-		t.Error("want error without a list")
-	}
-}
-
 func TestLsRemoteURL(t *testing.T) {
 	for src, want := range map[string]string{
 		remoteSrc: "ssh://github.com/initech/sbx-kit-initech.git",

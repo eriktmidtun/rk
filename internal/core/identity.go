@@ -5,13 +5,15 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
-	"strings"
 )
 
 type Identity struct {
 	Name   string
 	Path   string
 	Source string
+	// Agent is the agent the identity is for: from the kit's requires, or for a remote identity
+	// from ~/.rk.yaml. Empty when a local kit requires no agent.
+	Agent string
 }
 
 func (i Identity) Remote() bool { return i.Source != "" }
@@ -30,12 +32,12 @@ func ListIdentities(reg *Registry, home string) []Identity {
 		for _, e := range entries {
 			p := filepath.Join(dir, e.Name())
 			if e.IsDir() && isKit(p) {
-				out = append(out, Identity{Name: e.Name(), Path: p})
+				out = append(out, Identity{Name: e.Name(), Path: p, Agent: KitAgent(p)})
 			}
 		}
 	}
 	for _, r := range reg.RemoteIdentities {
-		out = append(out, Identity{Name: r.Name, Source: r.Source})
+		out = append(out, Identity{Name: r.Name, Source: r.Source, Agent: r.AgentName()})
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out
@@ -93,19 +95,4 @@ func FindIdentity(ids []Identity, name string) *Identity {
 		}
 	}
 	return nil
-}
-
-// Mirrors has_secret in sbx-claude-identity-kits.sh: the service name sits in
-// the third or fourth column of `sbx secret ls`.
-func ParseSecretNames(lsOutput string) map[string]bool {
-	names := map[string]bool{}
-	for _, line := range strings.Split(lsOutput, "\n") {
-		f := strings.Fields(line)
-		for _, i := range []int{2, 3} {
-			if i < len(f) {
-				names[f[i]] = true
-			}
-		}
-	}
-	return names
 }

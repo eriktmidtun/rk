@@ -197,7 +197,7 @@ func parseDefinition(data []byte, dir string, root Root, reg *Registry, home str
 		}
 	}
 	var kits []string
-	var identities []string
+	var identities, identityAgents []string
 	idDir := reg.IdentityKitsDir(home)
 	for _, n := range f.Kits {
 		src := kitSource(n)
@@ -205,20 +205,26 @@ func parseDefinition(data []byte, dir string, root Root, reg *Registry, home str
 			src = resolve(src)
 			if idDir != "" && IsWithin(src, idDir) && src != idDir {
 				identities = append(identities, filepath.Base(src))
+				identityAgents = append(identityAgents, KitAgent(src))
 			}
 		} else if r := reg.RemoteIdentityFor(src); r != nil {
 			identities = append(identities, r.Name)
+			identityAgents = append(identityAgents, r.AgentName())
 		}
 		kits = append(kits, src)
 	}
+	account := AccountLabel(f.Agent)
 	identity := ""
 	switch {
 	case len(identities) > 1:
-		return Definition{}, fmt.Errorf("%s: uses more than one Claude account (%s); pick one", path, strings.Join(identities, ", "))
+		return Definition{}, fmt.Errorf("%s: uses more than one %s (%s); pick one", path, account, strings.Join(identities, ", "))
 	case len(identities) == 1:
 		identity = identities[0]
 		if len(root.Identities) > 0 && !slices.Contains(root.Identities, identity) {
-			return Definition{}, fmt.Errorf("%s: Claude account %q is not allowed for %s (identities: %s)", path, identity, root.Tenant, strings.Join(root.Identities, ", "))
+			return Definition{}, fmt.Errorf("%s: %s %q is not allowed for %s (identities: %s)", path, account, identity, root.Tenant, strings.Join(root.Identities, ", "))
+		}
+		if ag := identityAgents[0]; ag != "" && f.Agent != "" && ag != f.Agent {
+			return Definition{}, fmt.Errorf("%s: account %q is for %s, but the agent is %s", path, identity, ag, f.Agent)
 		}
 	}
 	return Definition{Name: f.Name, Tenant: root.Tenant, Dir: dir, Agent: f.Agent, Workspace: ws, AdditionalWorkspaces: additional, Template: f.SandboxOptions.Template, Kits: kits, Identity: identity, Secrets: f.Secrets}, nil

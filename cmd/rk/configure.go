@@ -12,13 +12,14 @@ import (
 	"github.com/spf13/cobra"
 
 	"rk/internal/core"
+	"rk/internal/sbx"
 )
 
 func configureCmd() *cobra.Command {
 	var all, force bool
 	c := &cobra.Command{
 		Use:               "configure [name]",
-		Short:             "Wizard for an existing sandbox definition: workspaces, kits, account, template, agent",
+		Short:             "Wizard for an existing sandbox definition: agent, workspaces, kits, account, template",
 		Long:              "Runs the rk new steps prefilled from the definition and writes the changes back, keeping\neverything the wizard does not manage. Then offers rk recreate, since kits and templates\nonly apply at creation.",
 		Args:              cobra.MaximumNArgs(1),
 		ValidArgsFunction: completeSandboxes,
@@ -48,9 +49,18 @@ func (a *app) configureWizard(d core.Definition, force bool) error {
 	if root == nil {
 		return fmt.Errorf("tenant %q is not registered", d.Tenant)
 	}
+	if d.Agent != "" && core.FindAgent(d.Agent) == nil {
+		return fmt.Errorf("%s uses agent %s, which rk configure does not support yet; change it with rk edit %s", d.Name, d.Agent, d.Name)
+	}
+	c := d.Configuration()
+	agent, err := chooseAgent(d.Agent, true)
+	if err != nil {
+		return err
+	}
+	c.Agent = agent
+	done("Agent", agent)
 	done("Tenant", d.Tenant)
 	done("Name", d.Name)
-	c := d.Configuration()
 
 	if d.Workspace != "" {
 		ws, err := a.chooseWorkspace(*root, "", d.Workspace, true)
@@ -69,14 +79,14 @@ func (a *app) configureWizard(d core.Definition, force bool) error {
 		done("Also mount", orNone(strings.Join(shown, ", ")))
 	}
 
-	options, selected := core.KitChoices(d, core.AvailableKitsWithRemote(a.reg, *root, a.home), a.reg, a.home)
+	options, selected := core.KitChoices(d, core.ForAgent(core.AvailableKitsWithRemote(a.reg, *root, a.home), agent), a.reg, a.home)
 	kits, err := chooseKits(options, selected, true)
 	if err != nil {
 		return err
 	}
 	done("Kits", kitNames(kits))
 
-	id, err := a.chooseIdentity(*root, "", d.Identity, true)
+	id, err := a.chooseIdentity(*root, agent, "", d.Identity, true)
 	if err != nil {
 		return err
 	}
@@ -99,11 +109,6 @@ func (a *app) configureWizard(d core.Definition, force bool) error {
 	}
 	done("Template", orNone(c.Template))
 
-	if err := ask(huh.NewInput().Title("Agent").Value(&c.Agent)); err != nil {
-		return err
-	}
-	done("Agent", c.Agent)
-
 	data, err := core.Reconfigure(d, c, a.reg, a.home)
 	if err != nil {
 		return err
@@ -120,7 +125,7 @@ func (a *app) configureWizard(d core.Definition, force bool) error {
 	fmt.Printf("\n%s\n%s", diffHeader.Render(core.CollapseHome(d.File(), a.home)), renderDiff(core.Diff(string(old), string(data), 3)))
 	if err := ask(huh.NewSelect[string]().Title("Save this definition?").Options(
 		huh.NewOption("Save", "save"),
-		huh.NewOption("Save and edit in nvim", "edit"),
+		huh.NewOption("Save and edit in "+editorName(), "edit"),
 		huh.NewOption("Abort", "abort"),
 	).Value(&action)); err != nil {
 		return err
@@ -134,7 +139,7 @@ func (a *app) configureWizard(d core.Definition, force bool) error {
 	fmt.Println("saved " + core.CollapseHome(d.File(), a.home))
 	if action == "edit" {
 		fmt.Println("apply the changes to an existing sandbox with: rk recreate " + d.Name)
-		return execve("nvim", d.File())
+		return edit(d.File())
 	}
 
 	fresh, err := load()
@@ -146,7 +151,7 @@ func (a *app) configureWizard(d core.Definition, force bool) error {
 		fresh.warnProblems()
 		return fmt.Errorf("%s is no longer a valid definition", d.Name)
 	}
-	if existing := existingSandboxes(); existing != nil && !existing[d.Name] {
+	if existing, err := sbx.SandboxNames(); err == nil && !existing[d.Name] {
 		fmt.Println("start it with: rk run " + d.Name)
 		return nil
 	}

@@ -6,6 +6,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"rk/internal/core"
+	"rk/internal/sbx"
 )
 
 func shellCmd() *cobra.Command {
@@ -31,7 +32,7 @@ func shellCmd() *cobra.Command {
 			u := core.LoadUsage(a.home)
 			u.Touch(d.Name, time.Now())
 			_ = u.Save(a.home)
-			return execve("sbx", "exec", "-it", d.Name, "bash", "-il")
+			return sbx.Replace(sbx.ShellArgs(d.Name)...)
 		},
 	}
 	c.Flags().BoolVar(&all, "all", false, "pick from every tenant")

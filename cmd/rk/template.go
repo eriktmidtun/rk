@@ -11,6 +11,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"rk/internal/core"
+	"rk/internal/sbx"
 )
 
 func templateCmd() *cobra.Command {
@@ -101,8 +102,8 @@ func (a *app) buildTemplate(t core.Template) error {
 	if err := runAttached("docker", "image", "save", "-o", tar, t.Ref); err != nil {
 		return err
 	}
-	_ = exec.Command("sbx", "template", "rm", t.Ref).Run()
-	if err := runAttached("sbx", "template", "load", tar); err != nil {
+	sbx.RemoveTemplate(t.Ref)
+	if err := sbx.LoadTemplate(tar); err != nil {
 		return err
 	}
 	fmt.Println("loaded", t.Ref, "into sbx")

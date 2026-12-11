@@ -3,7 +3,7 @@
 *rk* is short for **rake**. In a zen sand garden the rake keeps the sand in order:
 patterns stay where they belong and don't run into each other. `rk` does the same for
 Docker Sandboxes. Each tenant gets its own patch of sand, and its sandboxes, folders and
-Claude accounts never run into another tenant's.
+accounts never run into another tenant's.
 
 It's a thin wrapper around `sbx env`: definitions are plain `sbxenv.yaml` files, and
 `rk` finds, creates and runs them from anywhere.
@@ -25,7 +25,7 @@ tenants:
   - name: acme
     projects: ~/projects
     sbx: ~/sbx-projects
-    identity: acme-max          # preselected Claude account
+    identity: acme-max          # preselected account
     identities: [acme-max]      # accounts this tenant may use; omit for any
   - name: globex
     projects: ~/work/globex/code
@@ -35,19 +35,36 @@ tenants:
 
 The `default` tenant's sandbox names need no suffix, and it is used when the current folder belongs to no tenant.
 
-## Claude accounts
+## Agents
 
-Each Claude account is an identity kit in `~/.sbx/identities/<name>/` (set
-`identityKits` in `~/.rk.yaml` to use another folder). The kit pins Claude in the
+`rk new` asks for the agent first, because it decides which kits and accounts fit. Only
+`claude` (Claude Code) is supported for now; the other sbx agents are not yet, and
+`--agent` refuses them.
+
+The Kits step only offers kits that work with the agent: a local kit's `requires:` either
+names no agent or names this one (`requires: ["claude"]`, or the older `requires: {agent: claude}`).
+Remote kits are always offered, since rk can't read them.
+
+## Accounts
+
+Each account is an identity kit in `~/.sbx/identities/<name>/` (set
+`identityKits` in `~/.rk.yaml` to use another folder). The kit pins the agent in the
 sandbox to one subscription, and the token lives in sbx's secret store under the
 same name.
+
+An identity is tagged with its agent: a local kit by its `requires:`, a remote identity by
+`agent:` in `~/.rk.yaml` (`--agent` on `add-remote`, default and only choice for now: `claude`;
+an entry without it counts as `claude`). The wizard only offers accounts for the chosen
+agent, and calls them by the agent's name, such as "Claude account". A definition whose
+account is for another agent is refused. `rk doctor` warns about a local identity kit that
+requires no agent, since `rk new` can't offer it. `rk identity create` makes Claude identities.
 
 ```
 rk identity create work                 # asks where the token comes from (see Secrets)
 rk identity create work --setup-token   # run setup-token here and store the token in sbx
 rk identity create work --ref "op://Private/Claude work/credential"
 rk identity add-remote initech git+ssh://github.com/initech/sbx-kit-initech.git
-rk identity ls                          # domain or source, secret, which definitions use it
+rk identity ls                          # agent, domain or source, secret, which definitions use it
 rk identity test work                   # token from the host, and injected by the proxy in its sandboxes
 rk identity rm work                     # local: kit and secret; remote: unregisters it
 ```
@@ -56,8 +73,9 @@ rk identity rm work                     # local: kit and secret; remote: unregis
 removes the registry entry and its secret default, and asks before removing the global
 `sbx secret` (default no), since something outside rk may use it.
 
-`rk new` offers the accounts that are allowed for the tenant and have a secret: a global
-`sbx secret` or a default in `identitySecrets`.
+`rk new` offers the accounts that are for the agent, allowed for the tenant and have a secret: a global
+`sbx secret` or a default in `identitySecrets`. If rk can't list sbx's secrets, it stops instead of
+leaving those accounts out.
 If there are none, the sandbox logs in from inside. If there are any, picking one is
 mandatory, because a login inside one sandbox would replace the login for all of them.
 A definition with more than one account, or an account outside the tenant's
@@ -105,6 +123,7 @@ remoteKits:
 remoteIdentities:
   - name: initech        # must be the credential service the kit asks for
     source: git+ssh://github.com/initech/sbx-kit-initech.git
+    agent: claude
 ```
 
 - `add-remote` checks the name is not used by a local kit or identity, checks that a git
@@ -112,7 +131,7 @@ remoteIdentities:
   `kit.allowedSources`. That setting is read first and the entry appended, the repository by
   default or the whole owner with `--allow-org`.
 - `rk new` and `rk configure` offer remote kits as `(remote)` at the Kits step and remote identities at the
-  account step, and writes the source into `sbxenv.yaml`. Sandboxes keep the version they
+  account step, and write the source into `sbxenv.yaml`. Sandboxes keep the version they
   were created with; `rk recreate` fetches the current one.
 - A kit in a definition counts as a remote identity when its source matches the registry
   entry, ignoring the ref and a trailing `.git` or `/`. Pin a definition by adding sbx's
@@ -127,6 +146,21 @@ go install ./cmd/rk      # into ~/go/bin
 rk setup                 # from the repo: symlinks kits/* into ~/.sbx/kits
 rk doctor
 ```
+
+## After upgrading sbx
+
+All sbx calls live in `internal/sbx`. rk reads `sbx ls --json` and `sbx secret ls --json`; the
+rest is `sbx settings get`, whose list it picks out of the output, and the "not found" message
+of `sbx env rm`. `rk doctor` warns when the installed sbx is not in `TestedVersions`
+(`internal/sbx/version.go`). After an upgrade, run the contract test against the real sbx:
+
+```
+RK_SBX_CONTRACT=1 go test ./internal/sbx -run Contract -v
+```
+
+It only reads, apart from `sbx env rm` on a sandbox that doesn't exist. If it passes, add the
+version it prints to `TestedVersions`. If it fails, the parser fixtures in
+`internal/sbx/sbx_test.go` are where to start.
 
 ## Kits
 
@@ -171,7 +205,7 @@ definitions whose `secrets` entry differs from the identity's default.
 ```
 rk                       pick a sandbox for the tenant you're in, then run it
 rk run claude-web        works from any folder
-rk edit [name]           open the sbxenv.yaml in nvim
+rk edit [name]           open the sbxenv.yaml in $VISUAL, $EDITOR or nvim
 rk new                   wizard; flags skip steps, --yes takes every default
 rk configure [name]      the same wizard for an existing definition, then offers rk recreate
 rk init tenantb          folders + git + registry + claude-projects/claude-web definitions (--default)
@@ -184,10 +218,11 @@ rk ls --json             every valid definition, for scripts
 rk tenants --json        every tenant, for scripts
 ```
 
-`rk run` passes extra flags and anything after `--` on to `sbx env run`.
+`rk run` passes extra flags and anything after `--` on to `sbx env run`. A first word that is no
+sandbox but close to a command (`rk lss`) gets a "did you mean rk ls?" instead.
 
-`rk configure` starts from the definition as it is: workspace and additional workspaces
-(within the projects folder and `extraMounts`), kits, Claude account, template and agent. The
+`rk configure` starts from the definition as it is: agent, workspace and additional workspaces
+(within the projects folder and `extraMounts`), kits, account and template. The
 name and tenant stay. Kits rk doesn't know about are offered as `(in definition)` so they can be
 kept or dropped. Changing the account swaps its entry in `secrets:` for the new account's
 default; keeping it leaves `secrets:` alone. Everything else in `sbxenv.yaml` (`env:`, other

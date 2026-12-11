@@ -14,6 +14,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"rk/internal/core"
+	"rk/internal/sbx"
 )
 
 type newOpts struct {
@@ -47,17 +48,24 @@ func newCmd() *cobra.Command {
 	f.StringVar(&o.path, "path", "", "workspace folder (workspace kind)")
 	f.StringSliceVar(&o.kits, "kit", nil, "kit name or path (repeatable)")
 	f.StringVar(&o.template, "template", "", "template name, or none")
-	f.StringVar(&o.identity, "identity", "", "Claude account (identity kit name)")
-	f.StringVar(&o.agent, "agent", "claude", "agent")
+	f.StringVar(&o.identity, "identity", "", "account (identity kit name)")
+	f.StringVar(&o.agent, "agent", core.DefaultAgent, "agent (only claude is supported for now)")
 	f.BoolVarP(&o.yes, "yes", "y", false, "accept every default without prompting")
 	_ = c.RegisterFlagCompletionFunc("tenant", completeTenants)
 	_ = c.RegisterFlagCompletionFunc("identity", completeIdentities)
 	_ = c.RegisterFlagCompletionFunc("kind", cobra.FixedCompletions([]string{"workspace", "web"}, cobra.ShellCompDirectiveNoFileComp))
+	_ = c.RegisterFlagCompletionFunc("agent", completeAgents)
 	return c
 }
 
 func (a *app) newWizard(o newOpts, given func(string) bool) error {
 	prompt := func(flag string) bool { return !o.yes && !given(flag) }
+
+	agent, err := chooseAgent(o.agent, prompt("agent"))
+	if err != nil {
+		return err
+	}
+	done("Agent", agent)
 
 	root, err := a.chooseRoot(o.tenant, prompt("tenant"))
 	if err != nil {
@@ -84,7 +92,7 @@ func (a *app) newWizard(o newOpts, given func(string) bool) error {
 	done("Kind", string(kind))
 
 	spec := core.DefaultSpec(kind, *root, a.home)
-	spec.Agent = o.agent
+	spec.Agent = agent
 	spec.Cmd = a.reg.Cmd
 
 	if kind == core.KindWorkspace {
@@ -109,7 +117,10 @@ func (a *app) newWizard(o newOpts, given func(string) bool) error {
 		}
 		return nil
 	}
-	existing := existingSandboxes()
+	existing, err := sbx.SandboxNames()
+	if err != nil {
+		fmt.Println(warnStyle.Render("could not check sbx for an existing sandbox with the same name: " + err.Error()))
+	}
 	clash := func(n string) string {
 		var msgs []string
 		if d := core.Find(a.defs, n); d != nil {
@@ -142,8 +153,14 @@ func (a *app) newWizard(o newOpts, given func(string) bool) error {
 		fmt.Println("  " + w)
 	}
 
-	available := core.AvailableKitsWithRemote(a.reg, *root, a.home)
+	allKits := core.AvailableKitsWithRemote(a.reg, *root, a.home)
+	available := core.ForAgent(allKits, agent)
 	spec.Kits, err = resolveKits(o.kits, available, kind)
+	for _, k := range allKits {
+		if err != nil && slices.Contains(o.kits, k.Name) && !slices.ContainsFunc(available, func(x core.Kit) bool { return x.Name == k.Name }) {
+			err = fmt.Errorf("kit %s requires %s, not %s", k.Name, strings.Join(core.RequiredAgents(k.Requires), ", "), agent)
+		}
+	}
 	if err != nil {
 		return err
 	}
@@ -153,7 +170,7 @@ func (a *app) newWizard(o newOpts, given func(string) bool) error {
 
 	done("Kits", kitNames(spec.Kits))
 
-	id, err := a.chooseIdentity(*root, o.identity, "", prompt("identity"))
+	id, err := a.chooseIdentity(*root, agent, o.identity, "", prompt("identity"))
 	if err != nil {
 		return err
 	}
@@ -182,14 +199,6 @@ func (a *app) newWizard(o newOpts, given func(string) bool) error {
 
 	done("Template", orNone(spec.Template))
 
-	if prompt("agent") {
-		if err := ask(huh.NewInput().Title("Agent").Value(&spec.Agent)); err != nil {
-			return err
-		}
-	}
-
-	done("Agent", spec.Agent)
-
 	data, err := core.Render(spec, a.home)
 	if err != nil {
 		return err
@@ -199,7 +208,7 @@ func (a *app) newWizard(o newOpts, given func(string) bool) error {
 		fmt.Printf("\n%s\n%s\n", core.CollapseHome(filepath.Join(spec.Dir, core.EnvFile), a.home), indent(string(data)))
 		if err := ask(huh.NewSelect[string]().Title("Write this definition?").Options(
 			huh.NewOption("Create", "create"),
-			huh.NewOption("Create and edit in nvim", "edit"),
+			huh.NewOption("Create and edit in "+editorName(), "edit"),
 			huh.NewOption("Abort", "abort"),
 		).Value(&action)); err != nil {
 			return err
@@ -213,7 +222,7 @@ func (a *app) newWizard(o newOpts, given func(string) bool) error {
 	}
 	fmt.Printf("created %s, start it with: rk run %s\n", core.CollapseHome(spec.Dir, a.home), spec.Name)
 	if action == "edit" {
-		return execve("nvim", filepath.Join(spec.Dir, core.EnvFile))
+		return edit(filepath.Join(spec.Dir, core.EnvFile))
 	}
 	return nil
 }
@@ -336,24 +345,51 @@ func (a *app) chooseWorkspace(root core.Root, given, current string, interactive
 	return resolve(path), nil
 }
 
-func existingSecrets() map[string]bool {
-	out, err := exec.Command("sbx", "secret", "ls").Output()
-	if err != nil {
-		return nil
+// chooseAgent offers the agents rk supports. It is asked even with one, so the wizard says that
+// the other sbx agents are not supported yet.
+func chooseAgent(current string, interactive bool) (string, error) {
+	if current == "" {
+		current = core.DefaultAgent
 	}
-	return core.ParseSecretNames(string(out))
+	if interactive {
+		var opts []huh.Option[string]
+		for _, ag := range core.Agents {
+			opts = append(opts, huh.NewOption(ag.Title+"  ("+ag.Name+")", ag.Name))
+		}
+		if core.FindAgent(current) == nil {
+			current = core.DefaultAgent
+		}
+		if err := ask(huh.NewSelect[string]().
+			Title("Agent").
+			Description("Only Claude Code is supported for now; other sbx agents are not yet.").
+			Options(opts...).
+			Value(&current)); err != nil {
+			return "", err
+		}
+	}
+	return current, core.CheckAgent(current)
 }
 
-func (a *app) chooseIdentity(root core.Root, given, current string, interactive bool) (*core.Identity, error) {
-	all := core.ListIdentities(a.reg, a.home)
-	selectable := core.SelectableIdentities(root, all, existingSecrets(), a.reg.IdentitySecrets)
+func (a *app) chooseIdentity(root core.Root, agent, given, current string, interactive bool) (*core.Identity, error) {
+	label := core.AccountLabel(agent)
+	all := core.IdentitiesForAgent(core.ListIdentities(a.reg, a.home), agent)
+	if len(all) == 0 {
+		return nil, nil
+	}
+	// Without the list, accounts that only have a global secret would silently drop out, and the
+	// sandbox would fall back to logging in inside, which replaces the login for every sandbox.
+	secrets, err := sbx.SecretNames()
+	if err != nil {
+		return nil, fmt.Errorf("cannot tell which accounts have a secret: %w", err)
+	}
+	selectable := core.SelectableIdentities(root, all, secrets, a.reg.IdentitySecrets)
 	if id := core.FindIdentity(all, current); id != nil && core.FindIdentity(selectable, current) == nil {
 		selectable = append(selectable, *id)
 	}
 	if given != "" {
 		id := core.FindIdentity(selectable, given)
 		if id == nil {
-			return nil, fmt.Errorf("Claude account %q is not available for %s (it must be allowed and have an sbx secret or a secret default)", given, root.Tenant)
+			return nil, fmt.Errorf("%s %q is not available for %s (it must be for %s, allowed, and have an sbx secret or a secret default)", label, given, root.Tenant, agent)
 		}
 		return id, nil
 	}
@@ -377,7 +413,7 @@ func (a *app) chooseIdentity(root core.Root, given, current string, interactive 
 			opts = append(opts, huh.NewOption(label, id.Name))
 		}
 		if err := ask(huh.NewSelect[string]().
-			Title("Claude account").
+			Title(label).
 			Description("Logging in inside the sandbox is off while accounts exist: it would replace the login for every sandbox.").
 			Options(opts...).
 			Value(&choice)); err != nil {
@@ -385,6 +421,14 @@ func (a *app) chooseIdentity(root core.Root, given, current string, interactive 
 		}
 	}
 	return core.FindIdentity(selectable, choice), nil
+}
+
+func completeAgents(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
+	var out []string
+	for _, ag := range core.Agents {
+		out = append(out, ag.Name+"\t"+ag.Title)
+	}
+	return out, cobra.ShellCompDirectiveNoFileComp
 }
 
 func (a *app) chooseRoot(tenant string, interactive bool) (*core.Root, error) {
@@ -450,14 +494,6 @@ var (
 )
 
 var warnStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("3"))
-
-func existingSandboxes() map[string]bool {
-	out, err := exec.Command("sbx", "ls").Output()
-	if err != nil {
-		return nil
-	}
-	return core.ParseSandboxNames(string(out))
-}
 
 func done(label, value string) {
 	fmt.Println(doneMark, doneLabel.Render(fmt.Sprintf("%-11s", label)), doneValue.Render(value))

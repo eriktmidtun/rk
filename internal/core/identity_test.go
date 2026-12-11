@@ -9,7 +9,7 @@ import (
 func identityHome(t *testing.T) (string, *Registry) {
 	home := t.TempDir()
 	for _, n := range []string{"initech", "personal", "acme-sub"} {
-		writeFile(t, filepath.Join(home, "ids", n, n+".yaml"), "kind: mixin\n")
+		writeFile(t, filepath.Join(home, "ids", n, n+".yaml"), "kind: mixin\nrequires: [\"claude\"]\n")
 	}
 	reg := &Registry{Default: "acme", IdentityKits: "~/ids", Tenants: []Root{
 		{Tenant: "acme", Projects: "~/projects", Sbx: "~/sbx-projects", Default: true, Identity: "acme-sub", Identities: []string{"acme-sub", "initech"}},
@@ -44,14 +44,6 @@ func TestIdentities(t *testing.T) {
 	}
 	if len(ListIdentities(&Registry{}, home)) != 0 {
 		t.Error("no identityKits configured means no identities")
-	}
-}
-
-func TestParseSecretNames(t *testing.T) {
-	out := "SCOPE   TYPE     SERVICE   CREATED\nglobal  api-key  initech   2026-11-01\nglobal  oauth    anthropic 2026-11-02\n"
-	got := ParseSecretNames(out)
-	if !got["initech"] || !got["anthropic"] {
-		t.Errorf("%v", got)
 	}
 }
 

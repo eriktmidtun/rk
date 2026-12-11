@@ -1,0 +1,109 @@
+package sbx
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// Shape of sbx ls --json on the Mac, trimmed.
+const lsJSON = `[
+  {"name": "scratch", "id": "6d904176", "agent": "claude", "status": "stopped", "mounts": ["/home/me:/home/me"]},
+  {"name": "claude-repo", "agent": "claude", "status": "running"}
+]`
+
+// Shape of sbx secret ls --json on the Mac, trimmed.
+const secretsJSON = `{
+  "secrets": [
+    {"scope": "claude-docs", "type": "service", "name": "github", "secret": "(stored)"},
+    {"scope": "global", "type": "service", "name": "initech", "secret": "(stored)"}
+  ],
+  "custom_secrets": [],
+  "shadowed_services": [],
+  "env_only_count": 0
+}`
+
+func TestParseList(t *testing.T) {
+	got, err := ParseList([]byte(lsJSON))
+	if err != nil || len(got) != 2 || got[1] != (Sandbox{Name: "claude-repo", Agent: "claude", Status: "running"}) {
+		t.Fatalf("%+v %v", got, err)
+	}
+	if _, err := ParseList([]byte("NAME  AGENT\nfoo  claude\n")); err == nil {
+		t.Error("want an error for table output")
+	}
+}
+
+func TestParseSecrets(t *testing.T) {
+	got, err := ParseSecrets([]byte(secretsJSON))
+	if err != nil || len(got) != 2 || got[1] != (Secret{Scope: "global", Type: "service", Name: "initech"}) {
+		t.Fatalf("%+v %v", got, err)
+	}
+	if _, err := ParseSecrets([]byte(`{"items": []}`)); err == nil {
+		t.Error("want an error when the secrets field is gone")
+	}
+	if got, err := ParseSecrets([]byte(`{"secrets": []}`)); err != nil || len(got) != 0 {
+		t.Errorf("empty: %v %v", got, err)
+	}
+}
+
+func TestParseAllowedSources(t *testing.T) {
+	for _, out := range []string{`["docker.io/","github.com/initech/"]`, "kit.allowedSources = [\"docker.io/\", \"github.com/initech/\"]\n"} {
+		got, err := ParseAllowedSources(out)
+		if err != nil || strings.Join(got, ",") != "docker.io/,github.com/initech/" {
+			t.Errorf("%q: %v %v", out, got, err)
+		}
+	}
+	if _, err := ParseAllowedSources("not set"); err == nil {
+		t.Error("want error without a list")
+	}
+}
+
+func TestParseVersion(t *testing.T) {
+	for out, want := range map[string]string{
+		"sbx version v0.9.2 (abc123)\n": "0.9.2",
+		"0.10.0\n":                      "0.10.0",
+		"Client: 1.2.3-beta.1":          "1.2.3",
+		"dev build":                     "",
+	} {
+		if got := ParseVersion(out); got != want {
+			t.Errorf("%q: got %q want %q", out, got, want)
+		}
+	}
+}
+
+// fakeSbx puts a shell script in place of sbx for the rest of the test.
+func fakeSbx(t *testing.T, script string) {
+	t.Helper()
+	p := filepath.Join(t.TempDir(), "sbx")
+	if err := os.WriteFile(p, []byte("#!/bin/sh\n"+script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	old := Bin
+	Bin = p
+	t.Cleanup(func() { Bin = old })
+}
+
+func TestErrorsCarrySbxOutput(t *testing.T) {
+	fakeSbx(t, "echo 'daemon not running' >&2; exit 1\n")
+	_, err := SecretNames()
+	var e *Error
+	if !errors.As(err, &e) || !strings.Contains(err.Error(), "daemon not running") || !strings.Contains(err.Error(), "secret ls --json") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestRemoveEnvNotFound(t *testing.T) {
+	fakeSbx(t, "echo 'Error: sandbox \"x\" not found' >&2; exit 1\n")
+	if err := RemoveEnv(t.TempDir(), false); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestVersionFallsBackToFlag(t *testing.T) {
+	fakeSbx(t, "[ \"$1\" = --version ] && echo 'sbx 1.4.0' && exit 0; exit 2\n")
+	if v, err := Version(); err != nil || v != "1.4.0" {
+		t.Fatalf("%q %v", v, err)
+	}
+}

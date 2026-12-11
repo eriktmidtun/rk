@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"strings"
 	"syscall"
 
 	"github.com/charmbracelet/huh"
@@ -110,10 +112,45 @@ func execve(name string, args ...string) error {
 	return syscall.Exec(path, append([]string{name}, args...), os.Environ())
 }
 
+// editor is $VISUAL, then $EDITOR, then nvim, split into words so "code -w" works.
+func editor() []string {
+	for _, v := range []string{"VISUAL", "EDITOR"} {
+		if f := strings.Fields(os.Getenv(v)); len(f) > 0 {
+			return f
+		}
+	}
+	return []string{"nvim"}
+}
+
+func editorName() string { return filepath.Base(editor()[0]) }
+
+func edit(file string) error {
+	ed := editor()
+	return execve(ed[0], append(ed[1:], file)...)
+}
+
 func runAttached(name string, args ...string) error {
 	cmd := exec.Command(name, args...)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 	return cmd.Run()
+}
+
+// suggestCommand catches a mistyped command before rk tries to run it as a sandbox: rk lss.
+func suggestCommand(root *cobra.Command, args []string) error {
+	if len(args) == 0 || strings.HasPrefix(args[0], "-") {
+		return nil
+	}
+	if root.SuggestionsMinimumDistance <= 0 {
+		root.SuggestionsMinimumDistance = 2
+	}
+	suggestions := root.SuggestionsFor(args[0])
+	if len(suggestions) == 0 {
+		return nil
+	}
+	if a, err := load(); err == nil && core.Find(a.defs, args[0]) != nil {
+		return nil
+	}
+	return fmt.Errorf("%q is neither a command nor a sandbox; did you mean rk %s?", args[0], strings.Join(suggestions, " or rk "))
 }
 
 func main() {
@@ -125,6 +162,9 @@ func main() {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(args) > 0 && (args[0] == "-h" || args[0] == "--help") {
 				return cmd.Help()
+			}
+			if err := suggestCommand(cmd, args); err != nil {
+				return err
 			}
 			return envCommand("run", args)
 		},

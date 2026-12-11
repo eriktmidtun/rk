@@ -15,6 +15,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"rk/internal/core"
+	"rk/internal/sbx"
 )
 
 const defaultSetupTokenCmd = "npx -y @anthropic-ai/claude-code setup-token"
@@ -23,7 +24,7 @@ func identityCmd() *cobra.Command {
 	c := &cobra.Command{
 		Use:     "identity",
 		Aliases: []string{"id"},
-		Short:   "Create, list and remove Claude accounts (identity kits)",
+		Short:   "Create, list and remove accounts (identity kits)",
 	}
 	c.AddCommand(identityCreateCmd(), addRemoteCmd(true), identityLsCmd(), identityTestCmd(), identityRmCmd())
 	return c
@@ -145,10 +146,8 @@ func identityCreateCmd() *cobra.Command {
 			}
 			done("Kit", core.CollapseHome(path, a.home))
 
-			set := exec.Command("sbx", "secret", "set", name)
-			set.Stdin = strings.NewReader(token)
-			if out, err := set.CombinedOutput(); err != nil {
-				fmt.Println(warnStyle.Render("could not store the secret: " + strings.TrimSpace(string(out))))
+			if err := sbx.SetSecret(name, token); err != nil {
+				fmt.Println(warnStyle.Render("could not store the secret: " + err.Error()))
 				fmt.Println("  run this and paste the token:  sbx secret set " + name)
 			} else {
 				done("Secret", "stored as sbx secret "+name)
@@ -187,14 +186,14 @@ func newTokenToClipboard() bool {
 }
 
 func (a *app) inspectKit(path string) {
-	if out, err := exec.Command("sbx", "kit", "inspect", filepath.Dir(path)).CombinedOutput(); err != nil {
+	if err := sbx.InspectKit(filepath.Dir(path)); err != nil {
 		fmt.Println(warnStyle.Render("sbx kit inspect reported a problem:"))
-		fmt.Println(indent(strings.TrimSpace(string(out))))
+		fmt.Println(indent(err.Error()))
 	}
 }
 
 func (a *app) afterIdentity(name string) {
-	fmt.Println("\nrk new offers " + name + " at the Claude account step.")
+	fmt.Println("\nrk new offers " + name + " at the " + core.AccountLabel(core.DefaultAgent) + " step.")
 	for _, r := range a.reg.Tenants {
 		if len(r.Identities) > 0 {
 			fmt.Printf("%s only allows %s; add %s to its identities in ~/%s to use it there.\n", r.Tenant, strings.Join(r.Identities, ", "), name, core.RegistryFile)
@@ -272,7 +271,7 @@ func (a *app) identityUsers(name string) []string {
 func identityLsCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "ls",
-		Short: "List identity kits, whether their secret is stored and who uses them",
+		Short: "List identity kits, their agent, whether their secret is stored and who uses them",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			a, err := load()
@@ -284,15 +283,22 @@ func identityLsCmd() *cobra.Command {
 				fmt.Println("no identities in " + core.CollapseHome(a.reg.IdentityKitsDir(a.home), a.home) + "; create one with rk identity create or rk identity add-remote")
 				return nil
 			}
-			secrets := existingSecrets()
+			secrets, err := sbx.SecretNames()
+			if err != nil {
+				fmt.Fprintln(os.Stderr, "warning: could not list sbx secrets:", err)
+			}
 			w := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
-			fmt.Fprintln(w, "IDENTITY\tDOMAIN OR SOURCE\tSECRET\tUSED BY")
+			fmt.Fprintln(w, "IDENTITY\tAGENT\tDOMAIN OR SOURCE\tSECRET\tUSED BY")
 			for _, id := range ids {
 				where := core.IdentityDomain(id.Path)
 				if id.Remote() {
 					where = id.Source
 				}
-				fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", id.Name, orNone(where), a.secretStatus(id.Name, secrets), orNone(strings.Join(a.identityUsers(id.Name), ", ")))
+				agent := id.Agent
+				if agent == "" {
+					agent = "? (kit requires no agent)"
+				}
+				fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", id.Name, agent, orNone(where), a.secretStatus(id.Name, secrets), orNone(strings.Join(a.identityUsers(id.Name), ", ")))
 			}
 			return w.Flush()
 		},
@@ -374,8 +380,8 @@ func identityRmCmd() *cobra.Command {
 				}
 				done("Default", "removed the secret default from ~/"+core.RegistryFile)
 			}
-			if out, err := exec.Command("sbx", "secret", "rm", name).CombinedOutput(); err != nil {
-				fmt.Println(warnStyle.Render("could not remove the sbx secret " + name + ": " + strings.TrimSpace(string(out))))
+			if err := sbx.RemoveSecret(name); err != nil {
+				fmt.Println(warnStyle.Render("could not remove the sbx secret " + name + ": " + err.Error()))
 			} else {
 				done("Secret", "removed "+name)
 			}
@@ -402,15 +408,19 @@ func (a *app) removeRemoteIdentity(id core.Identity, yes bool) error {
 		return err
 	}
 	done("Registry", "removed "+id.Name)
-	if secrets := existingSecrets(); secrets[id.Name] && !yes {
+	secrets, err := sbx.SecretNames()
+	if err != nil {
+		fmt.Println(warnStyle.Render("could not list sbx secrets, so a global " + id.Name + " secret is left alone: " + err.Error()))
+	}
+	if secrets[id.Name] && !yes {
 		rm := false
 		if err := ask(huh.NewConfirm().Title("Also remove the global sbx secret " + id.Name + "?").
 			Description("Keep it if anything outside rk uses it.").Value(&rm)); err != nil {
 			return err
 		}
 		if rm {
-			if out, err := exec.Command("sbx", "secret", "rm", id.Name).CombinedOutput(); err != nil {
-				fmt.Println(warnStyle.Render("could not remove the sbx secret " + id.Name + ": " + strings.TrimSpace(string(out))))
+			if err := sbx.RemoveSecret(id.Name); err != nil {
+				fmt.Println(warnStyle.Render("could not remove the sbx secret " + id.Name + ": " + err.Error()))
 			} else {
 				done("Secret", "removed "+id.Name)
 			}

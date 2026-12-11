@@ -104,10 +104,11 @@ func DefaultSpec(kind Kind, root Root, home string) Spec {
 }
 
 type Kit struct {
-	Name   string
-	Path   string
-	Shared bool
-	Remote bool
+	Name     string
+	Path     string
+	Shared   bool
+	Remote   bool
+	Requires []string
 }
 
 func (k Kit) Label() string {
@@ -132,7 +133,7 @@ func listKits(dir string, shared bool) []Kit {
 	for _, e := range entries {
 		p := filepath.Join(dir, e.Name())
 		if isKit(p) {
-			kits = append(kits, Kit{Name: e.Name(), Path: p, Shared: shared})
+			kits = append(kits, Kit{Name: e.Name(), Path: p, Shared: shared, Requires: KitRequires(p)})
 		}
 	}
 	return kits

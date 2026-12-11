@@ -2,7 +2,6 @@ package core
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -15,6 +14,16 @@ import (
 type RemoteKit struct {
 	Name   string `yaml:"name"`
 	Source string `yaml:"source"`
+	// Agent is the agent a remote identity is for. rk can't read a remote kit, so it is set here;
+	// entries without it are from before rk knew agents, when every identity was for claude.
+	Agent string `yaml:"agent,omitempty"`
+}
+
+func (k RemoteKit) AgentName() string {
+	if k.Agent == "" {
+		return DefaultAgent
+	}
+	return k.Agent
 }
 
 // SecretSource is one entry of sbx's secrets block in sbxenv.yaml. In ~/.rk.yaml only Ref or
@@ -156,20 +165,6 @@ func AllowEntry(src string, org bool) string {
 		return key
 	}
 	return parts[0] + "/" + parts[1] + "/"
-}
-
-// ParseAllowedSources reads the JSON list out of `sbx settings get kit.allowedSources`, whatever
-// text surrounds it.
-func ParseAllowedSources(out string) ([]string, error) {
-	i, j := strings.Index(out, "["), strings.LastIndex(out, "]")
-	if i < 0 || j < i {
-		return nil, fmt.Errorf("no JSON list in %q", strings.TrimSpace(out))
-	}
-	var list []string
-	if err := json.Unmarshal([]byte(out[i:j+1]), &list); err != nil {
-		return nil, err
-	}
-	return list, nil
 }
 
 // LsRemoteURL is the URL sbx clones. It is not corrected, so a source sbx can't clone fails here too.

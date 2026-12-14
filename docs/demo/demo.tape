@@ -6,7 +6,7 @@ Require rk
 Set Shell bash
 Set FontSize 16
 Set Width 1000
-Set Height 600
+Set Height 760
 Set Padding 24
 Set TypingSpeed 55ms
 Set Theme "Catppuccin Mocha"
@@ -38,9 +38,13 @@ Ctrl+U Sleep 300ms Type "claude-webshop" Sleep 600ms
 Enter Sleep 1.2s
 Down Sleep 500ms Type "x" Sleep 800ms
 Enter Sleep 1.5s
+Sleep 1.2s
+Enter Sleep 1.5s
 Enter Sleep 1.5s
 Type "n" Sleep 1.5s
 
 Type "clear" Enter
 Type "rk ls" Sleep 400ms Enter
-Sleep 3s
+Sleep 2.5s
+Type "rk identity ls" Sleep 400ms Enter
+Sleep 3.5s

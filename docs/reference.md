@@ -54,7 +54,7 @@ entry for the new account's default.
 | `rk tenants new [name]` | Wizard for a new tenant: its name, workspaces folder (a filterable list of the folders in your home folder, or any path), definitions folder, whether it's the default, and which starter sandboxes to write: one that mounts the whole workspaces folder, and a web one. Creates the folders and a git repo for the definitions, and registers the tenant. Existing folders are kept. `--yes` needs `--workspaces` or `defaults.workspaces`. |
 | `rk tenants ls` | List tenants and their folders, marking missing ones. `--json` for scripts. |
 
-To change a registered tenant, edit `~/.rk.yaml`.
+To change a registered tenant, edit `~/.config/rk/rk.yaml`.
 
 ## Accounts
 

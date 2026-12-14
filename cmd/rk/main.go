@@ -16,27 +16,35 @@ import (
 )
 
 type app struct {
-	home     string
-	reg      *core.Registry
-	defs     []core.Definition
-	problems []error
+	home string
+	reg  *core.Registry
+	// usagePath is the state file recording when each sandbox was last used.
+	usagePath string
+	// configHome is $XDG_CONFIG_HOME, or "" when it doesn't apply.
+	configHome string
+	defs       []core.Definition
+	problems   []error
 }
 
 func load() (*app, error) {
+	// With RK_HOME set, the XDG variables are ignored so a scratch home never reaches the real files.
 	home := os.Getenv("RK_HOME")
-	if home == "" {
+	configHome, stateHome := os.Getenv("XDG_CONFIG_HOME"), os.Getenv("XDG_STATE_HOME")
+	if home != "" {
+		configHome, stateHome = "", ""
+	} else {
 		h, err := os.UserHomeDir()
 		if err != nil {
 			return nil, err
 		}
 		home = h
 	}
-	reg, err := core.LoadRegistry(home)
+	reg, err := core.LoadRegistryFrom(core.RegistryPath(home, configHome))
 	if err != nil {
 		return nil, err
 	}
 	defs, problems := core.Scan(reg, home)
-	return &app{home: home, reg: reg, defs: defs, problems: problems}, nil
+	return &app{home: home, reg: reg, defs: defs, problems: problems, usagePath: core.UsagePath(home, stateHome), configHome: configHome}, nil
 }
 
 func (a *app) contextRoot() *core.Root {
@@ -79,7 +87,7 @@ func (a *app) pick(all bool) (*core.Definition, error) {
 		title = "Sandbox (" + root.Tenant + ", --all for every tenant)"
 	}
 	candidates = append([]core.Definition(nil), candidates...)
-	core.LoadUsage(a.home).Sort(candidates)
+	core.LoadUsage(a.usagePath).Sort(candidates)
 	if len(candidates) == 0 {
 		a.warnProblems()
 		return nil, errors.New("no sandbox definitions found; create one with rk new or rk tenants new")
@@ -222,3 +230,6 @@ func main() {
 		os.Exit(1)
 	}
 }
+
+// configName is the config file in use, as ~/… for messages.
+func (a *app) configName() string { return core.CollapseHome(a.reg.Path(), a.home) }

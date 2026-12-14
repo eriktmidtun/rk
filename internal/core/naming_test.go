@@ -2,7 +2,6 @@ package core
 
 import (
 	"fmt"
-	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -114,7 +113,7 @@ func TestSharedFolders(t *testing.T) {
 
 func TestLoadRegistryRejectsOldKeys(t *testing.T) {
 	home := t.TempDir()
-	writeFile(t, filepath.Join(home, RegistryFile), "tenants:\n  - name: acme\n    projects: ~/code\n    sbx: ~/sbx\n")
+	writeFile(t, LegacyConfigPath(home), "tenants:\n  - name: acme\n    projects: ~/code\n    sbx: ~/sbx\n")
 	_, err := LoadRegistry(home)
 	if err == nil || !strings.Contains(err.Error(), "rename projects: to workspaces:") {
 		t.Errorf("got %v", err)

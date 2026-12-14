@@ -108,7 +108,7 @@ func TestCheckReachableLocalRepo(t *testing.T) {
 
 func TestRegistryRemotesRoundTrip(t *testing.T) {
 	home := t.TempDir()
-	writeFile(t, filepath.Join(home, RegistryFile), `default: acme
+	writeFile(t, LegacyConfigPath(home), `default: acme
 remoteKits:
   - name: playwright
     source: docker.io/sbx/playwright:1.61.1
@@ -155,7 +155,7 @@ func TestRegistryRejectsBadRemotes(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			home := t.TempDir()
-			writeFile(t, filepath.Join(home, RegistryFile), body+"tenants: []\n")
+			writeFile(t, LegacyConfigPath(home), body+"tenants: []\n")
 			if _, err := LoadRegistry(home); err == nil {
 				t.Fatal("want error")
 			}

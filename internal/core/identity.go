@@ -12,7 +12,7 @@ type Identity struct {
 	Path   string
 	Source string
 	// Agent is the agent the identity is for: from the kit's requires, or for a remote identity
-	// from ~/.rk.yaml. Empty when a local kit requires no agent.
+	// from rk.yaml. Empty when a local kit requires no agent.
 	Agent string
 }
 

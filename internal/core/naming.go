@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-// The built-in patterns, used when ~/.rk.yaml sets none.
+// The built-in patterns, used when rk.yaml sets none.
 const (
 	DefaultNamePattern        = "{agent}-{kind}-{tenant}"
 	DefaultDefinitionsPattern = "~/sandboxes/{tenant}"
@@ -50,7 +50,7 @@ func FreeName(base string, taken func(string) bool) string {
 	return name
 }
 
-// NamePattern is the pattern for root's new sandboxes: its own, ~/.rk.yaml's default, or the built-in one.
+// NamePattern is the pattern for root's new sandboxes: its own, rk.yaml's default, or the built-in one.
 func (reg *Registry) NamePattern(root Root) string {
 	switch {
 	case root.NamePattern != "":
@@ -82,7 +82,7 @@ func (reg *Registry) DefinitionsFor(tenant string) string {
 	return expand(pattern, NameVars{Tenant: tenant})
 }
 
-// WorkspacesFor is where a new tenant's workspaces folder goes, or "" when ~/.rk.yaml sets no pattern.
+// WorkspacesFor is where a new tenant's workspaces folder goes, or "" when rk.yaml sets no pattern.
 func (reg *Registry) WorkspacesFor(tenant string) string {
 	if reg.Defaults.Workspaces == "" {
 		return ""

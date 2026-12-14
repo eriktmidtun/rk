@@ -41,7 +41,7 @@ func identityCreateCmd() *cobra.Command {
 		Long: "Writes <identityKits>/<name>/<name>.yaml. The subscription token comes from\n" +
 			"claude setup-token and is either stored now with sbx secret set <name>, or read by sbx\n" +
 			"from a password manager: --ref op://… or --command '<cmd>' saves that as the identity's\n" +
-			"default in ~/.rk.yaml, and rk new copies it into each definition's secrets block.\n" +
+			"default in rk.yaml, and rk new copies it into each definition's secrets block.\n" +
 			"--setup-token runs setup-token here and captures the token. Sign in as the account that\n" +
 			"should pay for this identity. Set RK_SETUP_TOKEN_CMD to change the command.",
 		Args: cobra.MaximumNArgs(1),
@@ -63,7 +63,7 @@ func identityCreateCmd() *cobra.Command {
 					return fmt.Errorf("%s already exists (--force overwrites it)", n)
 				}
 				if a.reg.RemoteIdentity(n) != nil || a.reg.RemoteKit(n) != nil {
-					return fmt.Errorf("%s is a remote kit in ~/%s; pick another name", n, core.RegistryFile)
+					return fmt.Errorf("%s is a remote kit in %s; pick another name", n, a.configName())
 				}
 				return nil
 			}
@@ -112,7 +112,7 @@ func identityCreateCmd() *cobra.Command {
 					if err := a.reg.Save(a.home); err != nil {
 						return err
 					}
-					done("Secret", source.Describe()+" (default in ~/"+core.RegistryFile+")")
+					done("Secret", source.Describe()+" (default in "+a.configName()+")")
 				} else {
 					fmt.Println("No secret yet: rk new offers " + name + " once it has one (sbx secret set " + name + ", or rk identity create --force with --ref/--command).")
 				}
@@ -196,7 +196,7 @@ func (a *app) afterIdentity(name string) {
 	fmt.Println("\nrk new offers " + name + " at the " + core.AccountLabel(core.DefaultAgent) + " step.")
 	for _, r := range a.reg.Tenants {
 		if len(r.Identities) > 0 {
-			fmt.Printf("%s only allows %s; add %s to its identities in ~/%s to use it there.\n", r.Tenant, strings.Join(r.Identities, ", "), name, core.RegistryFile)
+			fmt.Printf("%s only allows %s; add %s to its identities in %s to use it there.\n", r.Tenant, strings.Join(r.Identities, ", "), name, a.configName())
 		}
 	}
 }
@@ -352,7 +352,7 @@ func identityRmCmd() *cobra.Command {
 			}
 			id := core.FindIdentity(ids, name)
 			if id == nil {
-				return fmt.Errorf("no identity named %q in %s or ~/%s", name, core.CollapseHome(a.reg.IdentityKitsDir(a.home), a.home), core.RegistryFile)
+				return fmt.Errorf("no identity named %q in %s or %s", name, core.CollapseHome(a.reg.IdentityKitsDir(a.home), a.home), a.configName())
 			}
 			if users := a.identityUsers(name); len(users) > 0 {
 				return fmt.Errorf("%s is still used by %s; remove it from those definitions first", name, strings.Join(users, ", "))
@@ -378,7 +378,7 @@ func identityRmCmd() *cobra.Command {
 				if err := a.reg.Save(a.home); err != nil {
 					return err
 				}
-				done("Default", "removed the secret default from ~/"+core.RegistryFile)
+				done("Default", "removed the secret default from "+a.configName())
 			}
 			if err := sbx.RemoveSecret(name); err != nil {
 				fmt.Println(warnStyle.Render("could not remove the sbx secret " + name + ": " + err.Error()))
@@ -398,7 +398,7 @@ func (a *app) removeRemoteIdentity(id core.Identity, yes bool) error {
 	if !yes {
 		ok := false
 		if err := ask(huh.NewConfirm().Title("Unregister remote identity " + id.Name + "?").
-			Description("Removes it and its secret default from ~/" + core.RegistryFile + ".\n" + id.Source).
+			Description("Removes it and its secret default from " + a.configName() + ".\n" + id.Source).
 			Value(&ok)); err != nil || !ok {
 			return err
 		}

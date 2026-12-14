@@ -29,9 +29,9 @@ func shellCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			u := core.LoadUsage(a.home)
+			u := core.LoadUsage(a.usagePath)
 			u.Touch(d.Name, time.Now())
-			_ = u.Save(a.home)
+			_ = u.Save(a.usagePath)
 			return sbx.Replace(sbx.ShellArgs(d.Name)...)
 		},
 	}

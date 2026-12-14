@@ -95,9 +95,9 @@ func (a *app) recreateAndRun(d core.Definition, force bool) error {
 	if err := a.removeSandbox(d, force); err != nil {
 		return err
 	}
-	u := core.LoadUsage(a.home)
+	u := core.LoadUsage(a.usagePath)
 	u.Touch(d.Name, time.Now())
-	_ = u.Save(a.home)
+	_ = u.Save(a.usagePath)
 	return sbx.Replace(sbx.EnvArgs("run", nil, d.Dir, nil)...)
 }
 
@@ -147,9 +147,9 @@ func rmCmd() *cobra.Command {
 			if err := core.DeleteDefinition(*d, a.reg, a.home); err != nil {
 				return err
 			}
-			u := core.LoadUsage(a.home)
+			u := core.LoadUsage(a.usagePath)
 			u.Forget(d.Name)
-			_ = u.Save(a.home)
+			_ = u.Save(a.usagePath)
 			fmt.Println("deleted " + core.CollapseHome(d.Dir, a.home))
 			return nil
 		},

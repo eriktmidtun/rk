@@ -12,7 +12,32 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-const RegistryFile = ".rk.yaml"
+// ConfigFile is how messages name the config file before rk knows which one is in use.
+const ConfigFile = "~/.config/rk/rk.yaml"
+
+// ConfigPath is where rk keeps its config: $XDG_CONFIG_HOME/rk/rk.yaml, or ~/.config/rk/rk.yaml.
+// xdg is $XDG_CONFIG_HOME, ignored unless absolute.
+func ConfigPath(home, xdg string) string {
+	if !filepath.IsAbs(xdg) {
+		xdg = filepath.Join(home, ".config")
+	}
+	return filepath.Join(xdg, "rk", "rk.yaml")
+}
+
+// LegacyConfigPath is ~/.rk.yaml, read when ConfigPath doesn't exist.
+func LegacyConfigPath(home string) string { return filepath.Join(home, ".rk.yaml") }
+
+// RegistryPath is the config file in use: ConfigPath if it exists, else ~/.rk.yaml if that
+// exists, else ConfigPath, where a new one is created.
+func RegistryPath(home, xdg string) string {
+	p := ConfigPath(home, xdg)
+	if _, err := os.Stat(p); err != nil {
+		if _, err := os.Stat(LegacyConfigPath(home)); err == nil {
+			return LegacyConfigPath(home)
+		}
+	}
+	return p
+}
 
 type Root struct {
 	Tenant      string   `yaml:"name"`
@@ -41,6 +66,7 @@ type Defaults struct {
 }
 
 type Registry struct {
+	path             string
 	Default          string                  `yaml:"default,omitempty"`
 	IdentityKits     string                  `yaml:"identityKits,omitempty"`
 	SharedKits       string                  `yaml:"sharedKits,omitempty"`
@@ -124,11 +150,16 @@ func IsWithin(path, dir string) bool {
 	return ok
 }
 
+// LoadRegistry reads the config in home, ignoring $XDG_CONFIG_HOME.
 func LoadRegistry(home string) (*Registry, error) {
-	path := filepath.Join(home, RegistryFile)
+	return LoadRegistryFrom(RegistryPath(home, ""))
+}
+
+// LoadRegistryFrom reads the config at path. A missing file is an empty registry, saved to path.
+func LoadRegistryFrom(path string) (*Registry, error) {
 	data, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
-		return &Registry{}, nil
+		return &Registry{path: path}, nil
 	}
 	if err != nil {
 		return nil, err
@@ -160,15 +191,26 @@ func LoadRegistry(home string) (*Registry, error) {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 	reg.SetDefault(reg.Default)
+	reg.path = path
 	return &reg, nil
 }
 
+// Path is the file the registry was read from, and is saved to.
+func (reg *Registry) Path() string { return reg.path }
+
+// Save writes the registry back to its file, or to ConfigPath in home for one that wasn't loaded.
 func (reg *Registry) Save(home string) error {
+	if reg.path == "" {
+		reg.path = ConfigPath(home, "")
+	}
 	data, err := yaml.Marshal(reg)
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(home, RegistryFile), data, 0o644)
+	if err := os.MkdirAll(filepath.Dir(reg.path), 0o755); err != nil {
+		return err
+	}
+	return os.WriteFile(reg.path, data, 0o644)
 }
 
 func (reg *Registry) Add(r Root, home string) error {

@@ -77,9 +77,9 @@ func envCommand(sub string, args []string) error {
 		return err
 	}
 	if sub == "run" || sub == "exec" {
-		u := core.LoadUsage(a.home)
+		u := core.LoadUsage(a.usagePath)
 		u.Touch(d.Name, time.Now())
-		_ = u.Save(a.home)
+		_ = u.Save(a.usagePath)
 	}
 	return sbx.Replace(sbx.EnvArgs(sub, e.flags, d.Dir, e.rest)...)
 }
@@ -168,7 +168,7 @@ func pickCmd() *cobra.Command {
 			if web {
 				root := a.contextRoot()
 				if root == nil {
-					return fmt.Errorf("not inside a tenant folder and no default set in ~/%s", core.RegistryFile)
+					return fmt.Errorf("not inside a tenant folder and no default set in %s", a.configName())
 				}
 				d := a.webSandbox(*root)
 				if d == nil {
@@ -270,10 +270,11 @@ func doctorCmd() *cobra.Command {
 				report(false, err.Error())
 				return errors.New("doctor found problems")
 			}
+			a.doctorConfigFile()
 			_, err = os.Stat(filepath.Join(a.home, ".sbxenv.yaml"))
 			report(err != nil, "~/.sbxenv.yaml is absent")
-			report(len(a.reg.Tenants) > 0, fmt.Sprintf("%d tenant(s) registered in ~/%s", len(a.reg.Tenants), core.RegistryFile))
-			report(a.reg.Default != "", "default tenant set (default: in ~/"+core.RegistryFile+")")
+			report(len(a.reg.Tenants) > 0, fmt.Sprintf("%d tenant(s) registered in %s", len(a.reg.Tenants), a.configName()))
+			report(a.reg.Default != "", "default tenant set (default: in "+a.configName()+")")
 			for _, r := range a.reg.Tenants {
 				report(core.ValidateRoot(a.reg, r, a.home) == nil, fmt.Sprintf("%s: folders do not overlap other tenants", r.Tenant))
 				for _, p := range []string{r.WorkspacesDir(a.home), r.DefinitionsDir(a.home)} {
@@ -331,4 +332,20 @@ func (a *app) missingDefaultKits() []string {
 		}
 	}
 	return missing
+}
+
+// doctorConfigFile says which config file rk reads, and points out the legacy ~/.rk.yaml.
+func (a *app) doctorConfigFile() {
+	legacy := core.LegacyConfigPath(a.home)
+	xdg := core.ConfigPath(a.home, a.configHome)
+	_, legacyErr := os.Stat(legacy)
+	switch {
+	case a.reg.Path() == legacy:
+		doctorNote("WARN", "config is "+a.configName()+"; move it to the standard place:\n"+
+			"      mkdir -p "+core.CollapseHome(filepath.Dir(xdg), a.home)+" && mv "+a.configName()+" "+core.CollapseHome(xdg, a.home))
+	case legacyErr == nil:
+		doctorNote("WARN", core.CollapseHome(legacy, a.home)+" is ignored because "+a.configName()+" exists; delete it")
+	default:
+		fmt.Println("ok   config is " + a.configName())
+	}
 }

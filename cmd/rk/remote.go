@@ -138,7 +138,7 @@ func addRemoteCmd(identity bool) *cobra.Command {
 	c := &cobra.Command{
 		Use:   "add-remote <name> <source>",
 		Short: "Register " + what + " that sbx loads from git or a registry",
-		Long: "Adds <name> to " + list + " in ~/" + core.RegistryFile + " so rk new offers it. The source is a\n" +
+		Long: "Adds <name> to " + list + " in " + core.ConfigFile + " so rk new offers it. The source is a\n" +
 			"git+ssh://, git+https:// or registry reference and is passed to sbx as is; pin it with ?ref=.\n" +
 			"rk checks that git sources are reachable and asks before adding the source to sbx's\n" +
 			"kit.allowedSources.",
@@ -165,7 +165,7 @@ func addRemoteCmd(identity bool) *cobra.Command {
 				done("Source", src+" (ssh needs the git@ user)")
 			}
 			if a.reg.RemoteKit(name) != nil || a.reg.RemoteIdentity(name) != nil {
-				return fmt.Errorf("%s is already registered in ~/%s", name, core.RegistryFile)
+				return fmt.Errorf("%s is already registered in %s", name, a.configName())
 			}
 			for _, id := range core.ListIdentities(&core.Registry{IdentityKits: a.reg.IdentityKits}, a.home) {
 				if id.Name == name {
@@ -262,7 +262,7 @@ func kitRmCmd() *cobra.Command {
 	var yes bool
 	c := &cobra.Command{
 		Use:   "rm <name>",
-		Short: "Remove a remote kit from ~/" + core.RegistryFile,
+		Short: "Remove a remote kit from " + core.ConfigFile,
 		Long:  "Local kits are folders; remove those by hand. kit.allowedSources is left as it is.",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -272,7 +272,7 @@ func kitRmCmd() *cobra.Command {
 			}
 			k := a.reg.RemoteKit(args[0])
 			if k == nil {
-				return fmt.Errorf("no remote kit named %q in ~/%s", args[0], core.RegistryFile)
+				return fmt.Errorf("no remote kit named %q in %s", args[0], a.configName())
 			}
 			if users := a.kitUsers(k.Source); len(users) > 0 {
 				return fmt.Errorf("%s is still used by %s; remove it from those definitions first", k.Name, strings.Join(users, ", "))
@@ -302,7 +302,7 @@ func (a *app) doctorRemotes(offline bool, report func(bool, string)) {
 	clashes := core.NameClashes(a.reg, a.home)
 	report(len(clashes) == 0, "no local and remote kit or identity share a name")
 	for _, n := range clashes {
-		fmt.Println("      " + n + " is both local and in ~/" + core.RegistryFile)
+		fmt.Println("      " + n + " is both local and in " + a.configName())
 	}
 
 	remotes := append(append([]core.RemoteKit{}, a.reg.RemoteKits...), a.reg.RemoteIdentities...)

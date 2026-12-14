@@ -19,7 +19,7 @@ The name: in a zen sand garden, the rake keeps the patterns apart.
 ## How it works
 
 ```
-~/.rk.yaml                     tenants: name, workspaces folder, definitions folder
+~/.config/rk/rk.yaml           tenants: name, workspaces folder, definitions folder
 ~/code/                        a workspaces folder: your code; sandboxes mount folders in here
 ~/sandboxes/<tenant>/          a definitions folder: a git repo of definitions, never mounted
   <sandbox>/sbxenv.yaml        one sbx definition per sandbox
@@ -32,7 +32,7 @@ The name: in a zen sand garden, the rake keeps the patterns apart.
   uses the `default` tenant.
 - **Names:** rk suggests `<agent>-<kind>-<tenant>`, such as `claude-web-globex`, and the
   default tenant's names leave the tenant out. You can change each name, or the pattern in
-  `~/.rk.yaml`. Names only have to be unique.
+  `~/.config/rk/rk.yaml`. Names only have to be unique.
 - **Folders:** you choose each tenant's workspaces folder. Its definitions go in
   `~/sandboxes/<tenant>` unless you choose another folder or set another default.
 
@@ -79,7 +79,7 @@ $ rk tenants new acme --yes --workspaces ~/code
 ✓ Definitions ~/sandboxes/acme
 ✓ Default     yes
 initialised git repo in ~/sandboxes/acme
-registered acme in ~/.rk.yaml
+registered acme in ~/.config/rk/rk.yaml
 created ~/sandboxes/acme/claude-workspace
 created ~/sandboxes/acme/claude-web
 ```
@@ -168,8 +168,8 @@ rk identity create globex --ref "op://Vault/Globex Claude/credential"   # or rea
 ```
 
 `rk new` then asks which account a sandbox uses. Pin a tenant to its accounts with
-`identities:` in `~/.rk.yaml`. [docs/accounts.md](docs/accounts.md) covers secrets, accounts kept in
-git, and `rk identity test`.
+`identities:` in `~/.config/rk/rk.yaml`. [docs/accounts.md](docs/accounts.md) covers secrets,
+accounts kept in git, and `rk identity test`.
 
 ### Remove a sandbox
 
@@ -184,7 +184,7 @@ Run `rk --help`, or `rk <command> --help`. Every command is listed in
 
 ## Configuration
 
-`~/.rk.yaml` lists the tenants. `rk tenants new` writes it, and you can edit it by hand:
+`~/.config/rk/rk.yaml` lists the tenants. `rk tenants new` writes it, and you can edit it by hand:
 
 ```yaml
 default: acme
@@ -204,7 +204,8 @@ defaults:                       # optional: what rk tenants new and rk new sugge
   name: "{agent}-{kind}-{tenant}"
 ```
 
-Every key, and the rules rk checks, are in [docs/configuration.md](docs/configuration.md).
+rk follows `$XDG_CONFIG_HOME`, and still reads the old `~/.rk.yaml` if that's where your file
+is. Every key, and the rules rk checks, are in [docs/configuration.md](docs/configuration.md).
 `RK_HOME` points rk at another home folder, which is useful for tests. `~/.sbxenv.yaml` would be
 merged into every tenant's sandboxes, so rk warns while that file exists.
 
@@ -220,7 +221,7 @@ Sandbox, tenant and account names complete too.
 
 ## Documentation
 
-- [docs/configuration.md](docs/configuration.md): `~/.rk.yaml`, folder layout, and the rules rk checks
+- [docs/configuration.md](docs/configuration.md): `~/.config/rk/rk.yaml`, folder layout, and the rules rk checks
 - [docs/accounts.md](docs/accounts.md): accounts, secrets, accounts kept in git, `rk identity`
 - [docs/kits.md](docs/kits.md): the shared kits, remote kits, and templates
 - [docs/reference.md](docs/reference.md): every command, `--json` output, and exit codes

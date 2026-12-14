@@ -10,13 +10,18 @@ import (
 
 type Usage map[string]time.Time
 
-func usagePath(home string) string {
-	return filepath.Join(home, ".local", "state", "rk", "usage.json")
+// UsagePath is $XDG_STATE_HOME/rk/usage.json, or ~/.local/state/rk/usage.json. xdg is
+// $XDG_STATE_HOME, ignored unless absolute.
+func UsagePath(home, xdg string) string {
+	if !filepath.IsAbs(xdg) {
+		xdg = filepath.Join(home, ".local", "state")
+	}
+	return filepath.Join(xdg, "rk", "usage.json")
 }
 
-func LoadUsage(home string) Usage {
+func LoadUsage(path string) Usage {
 	u := Usage{}
-	data, err := os.ReadFile(usagePath(home))
+	data, err := os.ReadFile(path)
 	if err != nil {
 		return u
 	}
@@ -28,8 +33,7 @@ func LoadUsage(home string) Usage {
 
 func (u Usage) Touch(name string, at time.Time) { u[name] = at }
 
-func (u Usage) Save(home string) error {
-	p := usagePath(home)
+func (u Usage) Save(p string) error {
 	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 		return err
 	}

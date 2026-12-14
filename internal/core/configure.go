@@ -64,7 +64,7 @@ func KitChoices(d Definition, available []Kit, reg *Registry, home string) (opti
 }
 
 // IdentitySecrets carries a definition's secrets over to a new identity: the old identity's entry
-// goes and the new one's default from ~/.rk.yaml comes in. Unchanged, they are kept as they are.
+// goes and the new one's default from rk.yaml comes in. Unchanged, they are kept as they are.
 func IdentitySecrets(current map[string]SecretSource, oldID, newID string, defaults map[string]SecretSource) map[string]SecretSource {
 	out := maps.Clone(current)
 	if oldID == newID {

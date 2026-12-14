@@ -79,7 +79,7 @@ func TestSaveKeepsDefault(t *testing.T) {
 	if err := reg.Save(home); err != nil {
 		t.Fatal(err)
 	}
-	data, _ := os.ReadFile(filepath.Join(home, ".rk.yaml"))
+	data, _ := os.ReadFile(reg.Path())
 	if !strings.Contains(string(data), "default: acme") || strings.Contains(string(data), "default: true") {
 		t.Errorf("saved registry:\n%s", data)
 	}
@@ -118,7 +118,7 @@ func TestAddRootSavesTildePaths(t *testing.T) {
 	if err := reg.Save(home); err != nil {
 		t.Fatal(err)
 	}
-	data, _ := os.ReadFile(filepath.Join(home, ".rk.yaml"))
+	data, _ := os.ReadFile(reg.Path())
 	if !strings.Contains(string(data), "~/projects-tenantb") {
 		t.Errorf("want tilde path in saved registry, got:\n%s", data)
 	}
@@ -374,5 +374,50 @@ func TestValidateRootExtraMounts(t *testing.T) {
 		if err := ValidateRoot(reg, c.root, home); (err == nil) != c.ok {
 			t.Errorf("%v: %v", c.root.ExtraMounts, err)
 		}
+	}
+}
+
+func TestRegistryPath(t *testing.T) {
+	home := t.TempDir()
+	xdg := filepath.Join(home, ".config/rk/rk.yaml")
+	if p := RegistryPath(home, ""); p != xdg {
+		t.Errorf("neither exists: want %s, got %s", xdg, p)
+	}
+	writeFile(t, LegacyConfigPath(home), "tenants: []\n")
+	if p := RegistryPath(home, ""); p != LegacyConfigPath(home) {
+		t.Errorf("legacy only: got %s", p)
+	}
+	writeFile(t, xdg, "tenants: []\n")
+	if p := RegistryPath(home, ""); p != xdg {
+		t.Errorf("both: the XDG file wins, got %s", p)
+	}
+	other := t.TempDir()
+	writeFile(t, filepath.Join(other, "rk/rk.yaml"), "tenants: []\n")
+	if p := RegistryPath(home, other); p != filepath.Join(other, "rk/rk.yaml") {
+		t.Errorf("XDG_CONFIG_HOME: got %s", p)
+	}
+	if p := ConfigPath(home, "relative"); p != xdg {
+		t.Errorf("a relative XDG_CONFIG_HOME is ignored: got %s", p)
+	}
+}
+
+func TestSaveCreatesConfigFolder(t *testing.T) {
+	home := t.TempDir()
+	reg, err := LoadRegistry(home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reg.Default = ""
+	if err := reg.Save(home); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(home, ".config/rk/rk.yaml")); err != nil {
+		t.Fatal(err)
+	}
+	legacy := t.TempDir()
+	writeFile(t, LegacyConfigPath(legacy), "tenants: []\n")
+	reg, _ = LoadRegistry(legacy)
+	if err := reg.Save(legacy); err != nil || reg.Path() != LegacyConfigPath(legacy) {
+		t.Errorf("a legacy file is saved in place: %v %s", err, reg.Path())
 	}
 }

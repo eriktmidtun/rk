@@ -26,7 +26,7 @@ func (k RemoteKit) AgentName() string {
 	return k.Agent
 }
 
-// SecretSource is one entry of sbx's secrets block in sbxenv.yaml. In ~/.rk.yaml only Ref or
+// SecretSource is one entry of sbx's secrets block in sbxenv.yaml. In rk.yaml only Ref or
 // Command is allowed, because a literal value there would be readable by anyone who can read the file.
 type SecretSource struct {
 	Value   string `yaml:"value,omitempty"`

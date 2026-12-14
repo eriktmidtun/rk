@@ -35,8 +35,8 @@ func tenantsNewCmd() *cobra.Command {
 		Short: "Wizard for a new tenant: its folders, and starter sandboxes",
 		Long: "Asks for the tenant's workspaces folder (sandboxes mount folders inside it) and its\n" +
 			"definitions folder (a git repo of sbxenv.yaml files, never mounted), registers both in\n" +
-			"~/" + core.RegistryFile + ", and writes starter sandboxes. The defaults come from defaults: in\n" +
-			"~/" + core.RegistryFile + ". Existing folders are kept.",
+			core.ConfigFile + ", and writes starter sandboxes. The defaults come from defaults: in\n" +
+			core.ConfigFile + ". Existing folders are kept.",
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			a, err := load()
@@ -65,7 +65,7 @@ func (a *app) newTenant(name string, o tenantOpts, given func(string) bool) erro
 			return err
 		}
 		if a.reg.Get(n) != nil {
-			return fmt.Errorf("%s is already registered; edit ~/%s to change it", n, core.RegistryFile)
+			return fmt.Errorf("%s is already registered; edit %s to change it", n, a.configName())
 		}
 		return nil
 	}
@@ -88,7 +88,7 @@ func (a *app) newTenant(name string, o tenantOpts, given func(string) bool) erro
 	if root.Workspaces == "" {
 		if !interactive {
 			if root.Workspaces = a.reg.WorkspacesFor(name); root.Workspaces == "" {
-				return errors.New("pass --workspaces, or set defaults.workspaces in ~/" + core.RegistryFile)
+				return errors.New("pass --workspaces, or set defaults.workspaces in " + a.configName())
 			}
 		} else {
 			ws, err := a.chooseTenantWorkspaces(name)
@@ -154,7 +154,7 @@ func (a *app) newTenant(name string, o tenantOpts, given func(string) bool) erro
 	if err := a.reg.Save(a.home); err != nil {
 		return err
 	}
-	fmt.Printf("registered %s in ~/%s\n", name, core.RegistryFile)
+	fmt.Printf("registered %s in %s\n", name, a.configName())
 	return a.writeStarters(*a.reg.Get(name), kinds)
 }
 

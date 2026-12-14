@@ -1,12 +1,13 @@
 # Configuration
 
-rk reads one file, `~/.rk.yaml`, plus the definitions in each tenant's definitions folder.
+rk reads one file, `~/.config/rk/rk.yaml`, plus the definitions in each tenant's definitions
+folder.
 `rk tenants new`, `rk identity` and `rk kit` write the file for you. This page lists every key.
 
 ## Folder layout
 
 ```
-~/.rk.yaml                     registry: tenants, accounts, remote kits
+~/.config/rk/rk.yaml           registry: tenants, accounts, remote kits
 ~/code/                        a workspaces folder: sandboxes may mount folders in here
 ~/sandboxes/<tenant>/          a definitions folder: a git repo, never mounted
   <sandbox>/sbxenv.yaml        one sbx definition per sandbox
@@ -19,11 +20,22 @@ rk reads one file, `~/.rk.yaml`, plus the definitions in each tenant's definitio
 ```
 
 The folders can be anywhere. `rk tenants new` asks for them, `--workspaces` and
-`--definitions` set them, or you edit `~/.rk.yaml`. A tenant's definitions folder defaults
-to `~/sandboxes/<tenant>`; the workspaces folder has no default unless you set
+`--definitions` set them, or you edit `~/.config/rk/rk.yaml`. A tenant's definitions folder
+defaults to `~/sandboxes/<tenant>`; the workspaces folder has no default unless you set
 `defaults.workspaces`.
 
-## `~/.rk.yaml`
+## Where rk finds its config
+
+1. `$XDG_CONFIG_HOME/rk/rk.yaml`, or `~/.config/rk/rk.yaml` when `XDG_CONFIG_HOME` is unset.
+   This is where rk creates the file.
+2. `~/.rk.yaml`, the old place, when the first doesn't exist. rk keeps saving there, and
+   `rk doctor` shows the command that moves it.
+
+When both exist, rk reads the first and `rk doctor` warns that `~/.rk.yaml` is ignored. The
+usage file follows `$XDG_STATE_HOME` in the same way. With `RK_HOME` set, rk ignores both XDG
+variables, so a scratch home never touches your real files.
+
+## `rk.yaml`
 
 ```yaml
 default: acme                  # tenant used outside every tenant's folders
@@ -129,6 +141,8 @@ warning, so it can't be run. `rk doctor` lists them all.
 | Variable | Effect |
 | --- | --- |
 | `RK_HOME` | Use this folder instead of your home folder for every path above. Useful for tests. |
+| `XDG_CONFIG_HOME` | Read the config from `$XDG_CONFIG_HOME/rk/rk.yaml`. Ignored when `RK_HOME` is set. |
+| `XDG_STATE_HOME` | Keep the usage file in `$XDG_STATE_HOME/rk/`. Ignored when `RK_HOME` is set. |
 | `VISUAL`, `EDITOR` | Editor for `rk edit` and "edit" in the wizards; falls back to `nvim`. |
 | `RK_SETUP_TOKEN_CMD` | Command `rk identity create --setup-token` runs to log in (default `npx -y @anthropic-ai/claude-code setup-token`). |
 | `GITHUB_TOKEN` | Passed to `docker build` as a build secret by `rk template build`; falls back to `gh auth token`. |

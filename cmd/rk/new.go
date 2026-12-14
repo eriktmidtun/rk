@@ -42,7 +42,7 @@ func newCmd() *cobra.Command {
 		},
 	}
 	f := c.Flags()
-	f.StringVar(&o.tenant, "tenant", "", "tenant from ~/"+core.RegistryFile)
+	f.StringVar(&o.tenant, "tenant", "", "tenant from "+core.ConfigFile)
 	f.StringVar(&o.kind, "kind", "", "workspace or web")
 	f.StringVar(&o.name, "name", "", "sandbox name")
 	f.StringVar(&o.path, "path", "", "workspace folder (workspace kind)")

@@ -7,7 +7,7 @@ account".
 ## How an account works
 
 Each account is an identity kit in `~/.sbx/identities/<name>/`. Set `identityKits` in
-`~/.rk.yaml` to use another folder. The token is a secret that sbx's proxy injects into
+`~/.config/rk/rk.yaml` to use another folder. The token is a secret that sbx's proxy injects into
 requests to the agent's API, so it never sits inside the sandbox. The account name is
 used three ways: as the kit name, the folder name and the sbx secret name, so they can't drift
 apart.
@@ -15,7 +15,7 @@ apart.
 `rk new` offers the accounts that:
 
 - are for the chosen agent,
-- the tenant allows (`identities:` in `~/.rk.yaml`; no list means any), and
+- the tenant allows (`identities:` in `~/.config/rk/rk.yaml`; no list means any), and
 - have a secret: a global `sbx secret`, or a default in `identitySecrets`.
 
 A secret sbx stored for a single sandbox doesn't count. If rk can't list sbx's secrets, it
@@ -60,8 +60,8 @@ sbx resolves a sandbox's secrets itself, from the `secrets:` block of its `sbxen
 
 They are stored for that sandbox only, and checked when it is created.
 
-An account can have a default in `~/.rk.yaml`. `rk identity create` and `add-remote` set it from
-`--ref`, `--command` and `--refresh`, or from the prompt:
+An account can have a default in `~/.config/rk/rk.yaml`. `rk identity create` and `add-remote`
+set it from `--ref`, `--command` and `--refresh`, or from the prompt:
 
 ```yaml
 identitySecrets:
@@ -89,7 +89,7 @@ fetches it when it creates the sandbox, so a team can share and update it.
 rk identity add-remote initech git+ssh://git@github.com/initech/sbx-kit-initech.git
 ```
 
-This adds it to `~/.rk.yaml`:
+This adds it to `~/.config/rk/rk.yaml`:
 
 ```yaml
 remoteIdentities:
@@ -116,7 +116,7 @@ source in its `sbxenv.yaml`.
 An account is for one agent:
 
 - **Local account:** the agent is the one its kit `requires:`, such as `requires: ["claude"]`.
-- **Remote account:** the agent is set with `agent:` in `~/.rk.yaml`.
+- **Remote account:** the agent is set with `agent:` in `~/.config/rk/rk.yaml`.
 
 The wizard only offers accounts for the chosen agent. rk refuses a definition whose account is
 for another agent. `rk doctor` warns about a local identity kit that requires no agent, because

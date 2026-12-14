@@ -47,7 +47,7 @@ func setupCmd() *cobra.Command {
 	c := &cobra.Command{
 		Use:   "setup",
 		Short: "Symlink the kits in the rk repository into the shared kits folder",
-		Long: "Links each kit in <repo>/kits into the shared kits folder (sharedKits in ~/.rk.yaml,\n" +
+		Long: "Links each kit in <repo>/kits into the shared kits folder (sharedKits in rk.yaml,\n" +
 			"default ~/.sbx/kits), so edits in the repository apply directly. Existing kit folders\n" +
 			"that differ from the repository, and links that point elsewhere, are only replaced\n" +
 			"after you confirm.",

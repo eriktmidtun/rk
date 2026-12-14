@@ -7,9 +7,9 @@ Both apply when a sandbox is created, so run `rk recreate` after changing them.
 ## Where rk finds kits
 
 - `~/.sbx/kits/<kit>/`: shared by every tenant, shown as `(shared)` in the wizard. Set
-  `sharedKits` in `~/.rk.yaml` to use another folder.
+  `sharedKits` in `~/.config/rk/rk.yaml` to use another folder.
 - `<definitions folder>/kits/<kit>/`: only for that tenant.
-- `remoteKits` in `~/.rk.yaml`: loaded by sbx from git or a registry, shown as `(remote)`.
+- `remoteKits` in `~/.config/rk/rk.yaml`: loaded by sbx from git or a registry, shown as `(remote)`.
 
 `rk new` only offers kits that work with the chosen agent: those whose `requires:` names no
 agent, or names this one. It accepts the list form, `requires: ["claude"]`, and the older map
@@ -34,7 +34,7 @@ truth, so editing a kit there changes it for every sandbox at its next recreate.
 | `hide-paths` | hides workspace files and folders listed in `SBX_HIDE_PATHS` |
 
 New definitions get `claude-home` by default, and web sandboxes also get `open-network`.
-`defaults.kits` in `~/.rk.yaml` changes this per kind, see
+`defaults.kits` in `~/.config/rk/rk.yaml` changes this per kind, see
 [configuration.md](configuration.md#rkyaml).
 
 ### claude-history
@@ -96,7 +96,7 @@ A template is a folder with a `Dockerfile`:
   use another folder.
 - `<definitions folder>/templates/<name>/`: for one tenant, built as `rk/<name>-<tenant>:latest`.
 
-`defaults.template` in `~/.rk.yaml` sets another image name, such as
+`defaults.template` in `~/.config/rk/rk.yaml` sets another image name, such as
 `registry.example.com/{tenant}/{template}:dev`; see [configuration.md](configuration.md#patterns).
 
 ```sh

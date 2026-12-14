@@ -40,7 +40,7 @@ The `rk new` steps are agent, tenant, kind, workspace, name, kits, account and t
 - **Agent:** only Claude Code for now.
 - **Kind:** `workspace` mounts a folder from the workspaces folder; `web` has no workspace and
   an open network.
-- **Name:** from the tenant's name pattern, `<agent>-<kind>-<tenant>` unless
+- **Name:** from the tenant's name pattern, `<agent>-<folder>-<tenant>` unless
   [configured](configuration.md#patterns), with `-2`, `-3` added when it's taken.
 
 `rk configure` keeps the name and tenant. A kit in the definition that rk doesn't know is shown

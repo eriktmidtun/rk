@@ -32,8 +32,10 @@ Split your work into **tenants**, such as a client, an employer or your own proj
 - **Which tenant:** rk works out the tenant from the folder you're in, so `rk` on its own lists
   that tenant's sandboxes. Outside every tenant's folders it lists all of them, and `rk new`
   uses the `default` tenant.
-- **Names:** rk suggests `<agent>-<kind>-<tenant>`, such as `claude-web-globex`, and the
-  default tenant's names leave the tenant out. You can change each name, or the pattern in
+- **Names:** rk names a sandbox after the folder it mounts, as `<agent>-<folder>-<tenant>`, such
+  as `claude-billing-globex`. A sandbox for the whole workspaces folder is called `workspace`
+  in place of the folder, and one for the web `web`. The default tenant's names leave the
+  tenant out. You can change each name, or the pattern in
   `~/.config/rk/rk.yaml`. Names only have to be unique.
 - **Folders:** you choose each tenant's workspaces folder. Its definitions go in
   `~/sandboxes/<tenant>` unless you choose another folder or set another default.
@@ -87,11 +89,12 @@ created ~/sandboxes/acme/claude-web
 ```
 
 Add a sandbox for one repository. Without `--yes`, `rk new` asks each question with the
-default already filled in, and at the end asks whether to start the sandbox now. The
-suggested name here is `claude-workspace-2`; `--name` picks another:
+default already filled in, and at the end asks whether to start the sandbox now. Run from
+inside a repository, it picks that one:
 
 ```console
-$ rk new --yes --path webshop --name claude-webshop
+$ cd ~/code/webshop
+$ rk new --yes
 ✓ Agent       claude
 ✓ Tenant      acme
 ✓ Kind        workspace
@@ -203,10 +206,10 @@ tenants:
     workspaces: ~/work/globex
     definitions: ~/sandboxes/globex
     extraMounts: [~/.config/shared-tool]   # folders outside workspaces its sandboxes may mount
-    namePattern: "{agent}-{folder}-{tenant}"   # names for this tenant's new sandboxes
+    namePattern: "{tenant}-{folder}"   # names for this tenant's new sandboxes
 defaults:                       # optional: what rk tenants new and rk new suggest
   workspaces: ~/work/{tenant}
-  name: "{agent}-{kind}-{tenant}"
+  name: "{agent}-{folder}-{tenant}"
 ```
 
 rk follows `$XDG_CONFIG_HOME`, and still reads the old `~/.rk.yaml` if that's where your file

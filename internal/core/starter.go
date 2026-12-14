@@ -90,7 +90,7 @@ func DefaultSpec(reg *Registry, kind Kind, root Root, home string) Spec {
 	if kind == KindWorkspace {
 		s.Workspace = root.WorkspacesDir(home)
 	}
-	s.SetName(reg.SandboxName(root, s.Agent, kind, s.Workspace), root, home)
+	s.SetName(reg.SandboxName(root, s.Agent, kind, s.Workspace, home), root, home)
 	return s
 }
 

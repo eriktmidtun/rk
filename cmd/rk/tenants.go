@@ -254,7 +254,7 @@ func (a *app) writeStarters(root core.Root, kinds []core.Kind) error {
 // webSandbox is root's web sandbox: the one its name pattern gives, or else its only definition
 // without a workspace.
 func (a *app) webSandbox(root core.Root) *core.Definition {
-	if d := core.Find(a.defs, a.reg.SandboxName(root, core.DefaultAgent, core.KindWeb, "")); d != nil && d.Tenant == root.Tenant {
+	if d := core.Find(a.defs, a.reg.SandboxName(root, core.DefaultAgent, core.KindWeb, "", a.home)); d != nil && d.Tenant == root.Tenant {
 		return d
 	}
 	var webs []core.Definition

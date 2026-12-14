@@ -43,9 +43,8 @@ Enter Sleep 1.2s
 # caption: Type to find the repository
 Enter Sleep 1.5s
 Type "web" Sleep 1.5s
-# caption: Names are suggested, and yours to change
-Enter Sleep 1.5s
-Ctrl+U Sleep 500ms Type "claude-webshop" Sleep 1.2s
+# caption: The name comes from the repository, and is yours to change
+Enter Sleep 3s
 # caption: Kits add settings and tools; claude-history keeps the agent’s conversations
 Enter Sleep 2s
 Down Sleep 800ms Type "x" Sleep 2s
@@ -59,7 +58,7 @@ Type "n" Sleep 2.5s
 
 # A second client, set up off camera, with a sandbox that uses the other account.
 Hide
-Type " rk tenants new globex --yes --workspaces ~/work/globex >/dev/null; cd ~/work/globex; rk new --yes --path billing --name claude-billing-globex --identity personal >/dev/null; cd ~; clear" Enter
+Type " rk tenants new globex --yes --workspaces ~/work/globex >/dev/null; cd ~/work/globex; rk new --yes --path billing --identity personal >/dev/null; cd ~; clear" Enter
 Sleep 3s
 Show
 

@@ -57,7 +57,7 @@ tenants:
 defaults:                      # optional: what new tenants and sandboxes start with
   workspaces: ~/work/{tenant}  # suggested workspaces folder (no built-in default)
   definitions: ~/sandboxes/{tenant}     # definitions folder (this is the default)
-  name: "{agent}-{kind}-{tenant}"       # suggested sandbox name (this is the default)
+  name: "{agent}-{folder}-{tenant}"     # suggested sandbox name (this is the default)
   kits:                        # kits preselected per kind (these are the defaults)
     workspace: [claude-home]
     web: [claude-home, open-network]
@@ -88,12 +88,13 @@ Only `tenants` and each tenant's `name`, `workspaces` and `definitions` are requ
 | `{tenant}` | the tenant's name; empty for the default tenant's sandbox names and for shared templates | all |
 | `{agent}` | the agent, such as `claude` | `name` |
 | `{kind}` | `workspace` or `web` | `name` |
-| `{folder}` | the workspace folder's name, or `web` | `name` |
+| `{folder}` | the mounted folder's name; `workspace` for the whole workspaces folder, `web` for a web sandbox | `name` |
 | `{template}` | the template's folder name | `template` |
 
 A sandbox name is lowercased, characters other than letters, digits, `.`, `_` and `-` become
 `-`, and a `-` left by an empty placeholder is dropped. So for the default tenant
-`{agent}-{kind}-{tenant}` gives `claude-web`. When the name is taken, rk suggests `-2`, `-3`
+`{agent}-{folder}-{tenant}` gives `claude-webshop` for `~/code/webshop`, and `claude-web` for a
+web sandbox. When the name is taken, rk suggests `-2`, `-3`
 and so on. The pattern only suggests a name: you can type any other.
 
 A kit in `defaults.kits` that doesn't exist is skipped, and `rk doctor` reports it.

@@ -112,7 +112,7 @@ func (a *app) newWizard(o newOpts, given func(string) bool) error {
 	defined := func(n string) bool {
 		return core.Find(a.defs, n) != nil || core.DefinitionExists(filepath.Join(root.DefinitionsDir(a.home), n))
 	}
-	spec.Name = core.FreeName(a.reg.SandboxName(*root, agent, kind, spec.Workspace), func(n string) bool { return defined(n) || existing[n] })
+	spec.Name = core.FreeName(a.reg.SandboxName(*root, agent, kind, spec.Workspace, a.home), func(n string) bool { return defined(n) || existing[n] })
 	if o.name != "" {
 		spec.Name = o.name
 	}
@@ -336,18 +336,15 @@ func (a *app) chooseWorkspace(root core.Root, given, current string, interactive
 	if current != "" && !slices.ContainsFunc(choices, func(c core.WorkspaceChoice) bool { return c.Path == current }) {
 		choices = append(choices, core.WorkspaceChoice{Path: current})
 	}
-	if !interactive {
-		if current != "" {
-			return current, nil
-		}
-		return workspaces, nil
-	}
-
 	choice := current
 	if choice == "" {
 		cwd, _ := os.Getwd()
 		choice = core.PreselectWorkspace(choices, cwd)
 	}
+	if !interactive {
+		return choice, nil
+	}
+
 	var opts []huh.Option[string]
 	for _, c := range choices {
 		label := filepath.Base(c.Path)

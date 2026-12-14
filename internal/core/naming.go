@@ -9,7 +9,7 @@ import (
 
 // The built-in patterns, used when rk.yaml sets none.
 const (
-	DefaultNamePattern        = "{agent}-{kind}-{tenant}"
+	DefaultNamePattern        = "{agent}-{folder}-{tenant}"
 	DefaultDefinitionsPattern = "~/sandboxes/{tenant}"
 	DefaultTemplatePattern    = "rk/{template}-{tenant}:latest"
 )
@@ -62,12 +62,14 @@ func (reg *Registry) NamePattern(root Root) string {
 }
 
 // SandboxName suggests a name for a new sandbox of root. The default tenant's names leave {tenant} out.
-func (reg *Registry) SandboxName(root Root, agent string, kind Kind, workspace string) string {
-	v := NameVars{Agent: agent, Kind: string(kind), Folder: "web"}
+// {folder} is the mounted folder's name, or the kind when the sandbox mounts no single folder of
+// its own: a web sandbox, or one that mounts the whole workspaces folder.
+func (reg *Registry) SandboxName(root Root, agent string, kind Kind, workspace, home string) string {
+	v := NameVars{Agent: agent, Kind: string(kind), Folder: string(kind)}
 	if !root.Default {
 		v.Tenant = root.Tenant
 	}
-	if workspace != "" {
+	if workspace != "" && filepath.Clean(workspace) != filepath.Clean(root.WorkspacesDir(home)) {
 		v.Folder = filepath.Base(workspace)
 	}
 	return SandboxName(reg.NamePattern(root), v)

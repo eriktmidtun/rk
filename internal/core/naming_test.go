@@ -12,8 +12,8 @@ func TestSandboxName(t *testing.T) {
 		v       NameVars
 		want    string
 	}{
-		{DefaultNamePattern, NameVars{Agent: "claude", Kind: "workspace", Tenant: "globex"}, "claude-workspace-globex"},
-		{DefaultNamePattern, NameVars{Agent: "claude", Kind: "web"}, "claude-web"},
+		{DefaultNamePattern, NameVars{Agent: "claude", Folder: "billing", Tenant: "globex"}, "claude-billing-globex"},
+		{"{agent}-{kind}-{tenant}", NameVars{Agent: "claude", Kind: "web"}, "claude-web"},
 		{"{tenant}-{agent}-{folder}", NameVars{Agent: "claude", Folder: "My Repo"}, "claude-my-repo"},
 		{"{agent}--{template}.", NameVars{Agent: "Claude", Template: "java"}, "claude-java"},
 	}
@@ -35,20 +35,33 @@ func TestFreeName(t *testing.T) {
 }
 
 func TestRegistrySandboxName(t *testing.T) {
-	reg := &Registry{Defaults: Defaults{Name: "{agent}-{folder}-{tenant}"}}
-	globex := Root{Tenant: "globex"}
-	if got := reg.SandboxName(globex, "claude", KindWorkspace, "/h/code/api"); got != "claude-api-globex" {
-		t.Errorf("defaults.name: got %s", got)
+	reg := &Registry{}
+	globex := Root{Tenant: "globex", Workspaces: "~/work/globex"}
+	cases := []struct {
+		kind      Kind
+		workspace string
+		want      string
+	}{
+		{KindWorkspace, "/h/work/globex/billing", "claude-billing-globex"},
+		{KindWorkspace, "/h/work/globex", "claude-workspace-globex"},
+		{KindWorkspace, "/h/work/globex/", "claude-workspace-globex"},
+		{KindWeb, "", "claude-web-globex"},
 	}
-	if got := reg.SandboxName(globex, "claude", KindWeb, ""); got != "claude-web-globex" {
-		t.Errorf("{folder} of a web sandbox: got %s", got)
+	for _, c := range cases {
+		if got := reg.SandboxName(globex, "claude", c.kind, c.workspace, "/h"); got != c.want {
+			t.Errorf("%s %q: got %s, want %s", c.kind, c.workspace, got, c.want)
+		}
 	}
 	globex.NamePattern = "{tenant}-{kind}"
-	if got := reg.SandboxName(globex, "claude", KindWorkspace, "/h/code/api"); got != "globex-workspace" {
-		t.Errorf("namePattern must override defaults.name: got %s", got)
+	if got := reg.SandboxName(globex, "claude", KindWorkspace, "/h/work/globex/api", "/h"); got != "globex-workspace" {
+		t.Errorf("namePattern must override the default: got %s", got)
 	}
-	acme := Root{Tenant: "acme", Default: true}
-	if got := (&Registry{}).SandboxName(acme, "claude", KindWorkspace, "/h/code"); got != "claude-workspace" {
+	reg.Defaults.Name = "{agent}-{kind}-{tenant}"
+	if got := reg.SandboxName(Root{Tenant: "initech"}, "claude", KindWorkspace, "/h/x/api", "/h"); got != "claude-workspace-initech" {
+		t.Errorf("defaults.name: got %s", got)
+	}
+	acme := Root{Tenant: "acme", Workspaces: "~/code", Default: true}
+	if got := (&Registry{}).SandboxName(acme, "claude", KindWorkspace, "/h/code/webshop", "/h"); got != "claude-webshop" {
 		t.Errorf("default tenant leaves out {tenant}: got %s", got)
 	}
 }

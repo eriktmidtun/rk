@@ -59,7 +59,8 @@ homebrew_casks:
     hooks:
       post:
         # rk is not signed with an Apple Developer ID, so let macOS run it without asking.
+        # Homebrew's install steps are declarative: {{staged_path}} is expanded by Homebrew.
         install_steps: |
-          if OS.mac?
-            system_command "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "#{staged_path}/rk"]
+          on_macos do
+            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ "{{" }}staged_path{{ "}}" }}/rk"], must_succeed: false
           end

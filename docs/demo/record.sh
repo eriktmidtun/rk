@@ -3,5 +3,5 @@
 set -eu
 cd "$(dirname "$0")/../.."
 docker build -q -f docs/demo/Dockerfile -t rk-demo . >/dev/null
-docker run --rm -v "$PWD/docs/demo:/vhs" rk-demo "${1:-demo.tape}"
+docker run --rm -v "$PWD/docs/demo:/vhs" --entrypoint sh rk-demo /opt/rk/render.sh
 echo "wrote docs/demo/demo.gif"

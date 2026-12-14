@@ -65,3 +65,5 @@ sandboxes that don't exist, in a temporary folder.
   After changing the wizards, record it again with `docs/demo/record.sh`. It only needs Docker:
   it builds rk in a container and records it there, with a made-up home folder and a stand-in
   `sbx` that never starts a sandbox, so nothing from your machine ends up in the GIF.
+  The captions are the `# caption:` comments in the tape; `docs/demo/captions` times them and
+  burns them in with ffmpeg. Put each one just before the key that brings up its step.

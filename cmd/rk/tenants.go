@@ -160,7 +160,7 @@ func (a *app) newTenant(name string, o tenantOpts, given func(string) bool) erro
 
 func (a *app) chooseTenantWorkspaces(tenant string) (string, error) {
 	var opts []huh.Option[string]
-	choice := otherPath
+	var choice string
 	if p := a.reg.WorkspacesFor(tenant); p != "" {
 		label := p + "  (defaults.workspaces)"
 		if _, err := os.Stat(core.ExpandHome(p, a.home)); err != nil {
@@ -173,11 +173,13 @@ func (a *app) chooseTenantWorkspaces(tenant string) (string, error) {
 		opts = append(opts, huh.NewOption(core.CollapseHome(p, a.home), core.CollapseHome(p, a.home)))
 	}
 	opts = append(opts, huh.NewOption("Other path…", otherPath))
+	if choice == "" {
+		choice = opts[0].Value
+	}
 	if err := ask(huh.NewSelect[string]().
 		Title("Workspaces folder").
 		Description("Sandboxes mount folders inside it. Type / to filter.").
 		Options(opts...).
-		Filtering(true).
 		Height(min(len(opts)+2, 15)).
 		Value(&choice)); err != nil {
 		return "", err

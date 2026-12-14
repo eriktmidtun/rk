@@ -182,9 +182,16 @@ func (a *app) chooseAdditionalWorkspaces(root core.Root, workspace string, curre
 		return current, nil
 	}
 	var opts []huh.Option[string]
+	// Selected paths come first, as in chooseKits: huh scrolls the first selected option to the top.
+	var rest []huh.Option[string]
 	for _, p := range paths {
-		opts = append(opts, huh.NewOption(core.CollapseHome(p, a.home), p).Selected(slices.Contains(current, p)))
+		if slices.Contains(current, p) {
+			opts = append(opts, huh.NewOption(core.CollapseHome(p, a.home), p).Selected(true))
+		} else {
+			rest = append(rest, huh.NewOption(core.CollapseHome(p, a.home), p))
+		}
 	}
+	opts = append(opts, rest...)
 	selected := slices.Clone(current)
 	if err := ask(huh.NewMultiSelect[string]().
 		Title("Additional workspaces").

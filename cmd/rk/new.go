@@ -264,11 +264,17 @@ func chooseKits(available []core.Kit, selected []string, interactive bool) ([]st
 	if !interactive || len(available) == 0 {
 		return selected, nil
 	}
-	var opts []huh.Option[string]
+	// Preselected kits come first: huh opens with the cursor on the first selected option and
+	// scrolls it to the top, which would hide any kit listed above it.
+	var picked, rest []huh.Option[string]
 	for _, k := range available {
-		opts = append(opts, huh.NewOption(k.Label(), k.Path).Selected(slices.Contains(selected, k.Path)))
+		if slices.Contains(selected, k.Path) {
+			picked = append(picked, huh.NewOption(k.Label(), k.Path).Selected(true))
+		} else {
+			rest = append(rest, huh.NewOption(k.Label(), k.Path))
+		}
 	}
-	if err := ask(huh.NewMultiSelect[string]().Title("Kits").Options(opts...).Value(&selected)); err != nil {
+	if err := ask(huh.NewMultiSelect[string]().Title("Kits").Options(append(picked, rest...)...).Value(&selected)); err != nil {
 		return nil, err
 	}
 	return selected, nil

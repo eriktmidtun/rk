@@ -1,0 +1,38 @@
+# Tools and tasks for working on rk: https://mise.jdx.dev
+# `mise install` installs Go; `mise tasks` lists the tasks. sbx, git and Docker come from elsewhere.
+
+[tools]
+go = "1.27"
+
+[tasks.build]
+description = "Build rk into ./rk"
+run = "go build -o rk ./cmd/rk"
+
+[tasks.install]
+description = "Install rk into $(go env GOPATH)/bin and link the shared kits"
+run = ["go install ./cmd/rk", "\"$(go env GOPATH)/bin/rk\" setup"]
+
+[tasks.fmt]
+description = "Format the Go code"
+run = "gofmt -w cmd internal docs/demo/captions"
+
+[tasks.lint]
+description = "Check formatting and run go vet"
+run = [
+  "test -z \"$(gofmt -l cmd internal docs/demo/captions)\" || { gofmt -l cmd internal docs/demo/captions; echo 'run: mise run fmt'; exit 1; }",
+  "go vet ./...",
+]
+
+[tasks.test]
+description = "Run the tests; they never call the real sbx"
+depends = ["lint"]
+run = "go test ./..."
+
+[tasks."test:contract"]
+description = "Check rk against the installed sbx (see CONTRIBUTING.md)"
+env = { RK_SBX_CONTRACT = "1" }
+run = "go test ./internal/sbx -run Contract -v -count=1"
+
+[tasks.demo]
+description = "Record docs/demo/demo.gif again, in Docker"
+run = "docs/demo/record.sh"

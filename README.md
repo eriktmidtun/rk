@@ -52,6 +52,9 @@ go install ./cmd/rk    # installs rk into $(go env GOPATH)/bin
 rk setup               # links the shared kits in kits/ into ~/.sbx/kits
 ```
 
+With [mise](https://mise.jdx.dev), `mise install && mise run install` does the same and brings
+its own Go.
+
 Keep the clone: `rk setup` links the kits from it, so editing a kit there changes it for every
 sandbox. Then check your setup:
 

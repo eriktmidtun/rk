@@ -4,6 +4,20 @@ Issues and pull requests are welcome.
 
 ## Build and test
 
+With [mise](https://mise.jdx.dev), `mise install` gets the Go version in `mise.toml`, and
+`mise tasks` lists the tasks:
+
+| Task | Does |
+| --- | --- |
+| `mise run build` | builds `./rk` |
+| `mise run install` | installs rk and runs `rk setup` |
+| `mise run test` | checks formatting, runs `go vet` and the tests |
+| `mise run fmt` | formats the Go code |
+| `mise run test:contract` | the [contract test](#after-upgrading-sbx) against your sbx |
+| `mise run demo` | records the README's GIF again |
+
+Without mise:
+
 ```sh
 go build ./...
 go test ./...
@@ -35,7 +49,7 @@ All sbx calls live in `internal/sbx`:
 After an upgrade, run the contract test against the real sbx:
 
 ```sh
-RK_SBX_CONTRACT=1 go test ./internal/sbx -run Contract -v
+mise run test:contract   # or: RK_SBX_CONTRACT=1 go test ./internal/sbx -run Contract -v
 ```
 
 It checks that:
@@ -62,7 +76,7 @@ sandboxes that don't exist, in a temporary folder.
   every command.
 - Examples show real output: run them against a scratch `RK_HOME`.
 - The README's GIF is recorded from `docs/demo/demo.tape` with [VHS](https://github.com/charmbracelet/vhs).
-  After changing the wizards, record it again with `docs/demo/record.sh`. It only needs Docker:
+  After changing the wizards, record it again with `mise run demo` or `docs/demo/record.sh`. It only needs Docker:
   it builds rk in a container and records it there, with a made-up home folder and a stand-in
   `sbx` that never starts a sandbox, so nothing from your machine ends up in the GIF.
   The captions are the `# caption:` comments in the tape; `docs/demo/captions` times them and

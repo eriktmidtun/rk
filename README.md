@@ -11,7 +11,7 @@ definitions stay ordinary sbx files: `sbx env run <folder>` works without rk.
 
 > The name: in a zen sand garden, the rake keeps the patterns apart.
 
-![rk tenants new picks a workspaces folder; rk new writes a sandbox for one repository with its own Claude account; rk ls and rk identity ls list them](docs/demo/demo.gif)
+![rk tenants new picks a workspaces folder; rk new writes a sandbox for one repository with its own Claude account; rk ls lists two tenants, and rk run Tab completion offers only the current tenant's sandboxes](docs/demo/demo.gif)
 
 [Install](#install) • [Quick start](#quick-start) • [Usage](#usage) • [Configuration](#configuration) • [Documentation](#documentation)
 

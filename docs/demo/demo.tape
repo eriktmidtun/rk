@@ -7,7 +7,7 @@ Require rk
 
 Set Shell bash
 Set FontSize 16
-Set Width 1000
+Set Width 1100
 Set Height 800
 Set Padding 24
 Set TypingSpeed 90ms
@@ -57,10 +57,31 @@ Enter Sleep 5s
 Enter Sleep 3s
 Type "n" Sleep 2.5s
 
-# caption: rk ls: every sandbox, with its tenant and account
-Type "clear" Enter
-Type "rk ls" Sleep 600ms Enter
+# A second client, set up off camera, with a sandbox that uses the other account.
+Hide
+Type "clear; rk tenants new globex --yes --workspaces ~/work/globex >/dev/null; (cd ~/work/globex && rk new --yes --path billing --name claude-billing-globex --identity personal >/dev/null); clear" Enter
 Sleep 3s
+Show
+
+# caption: rk ls: every sandbox, across tenants, with its account
+Type "rk ls" Sleep 600ms Enter
+Sleep 4s
+# caption: Tab completion offers the sandboxes of the tenant you are in…
+Type "clear" Enter
+Type "cd ~/code/webshop" Sleep 400ms Enter
+Sleep 600ms
+Type "rk run " Sleep 300ms Tab
+Sleep 4s
+Ctrl+C
+# caption: …so in globex’s folders, only globex’s
+Type "cd ~/work/globex" Sleep 400ms Enter
+Sleep 600ms
+Type "rk run " Sleep 300ms Tab
+Sleep 4s
+Type "b" Sleep 400ms Tab
+Sleep 2.5s
+Ctrl+C
+Type "clear" Enter
 # caption: rk identity ls: each account, where its secret comes from, and who uses it
 Type "rk identity ls" Sleep 600ms Enter
 Sleep 5s

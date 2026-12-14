@@ -9,7 +9,7 @@ which sandboxes may mount, and a definitions folder holding one plain `sbxenv.ya
 would mount another tenant's files or use an account the tenant isn't allowed to use. The
 definitions stay ordinary sbx files: `sbx env run <folder>` works without rk.
 
-The name: in a zen sand garden, the rake keeps the patterns apart.
+> The name: in a zen sand garden, the rake keeps the patterns apart.
 
 ![rk tenants new picks a workspaces folder; rk new writes a sandbox for one repository with its own Claude account; rk ls and rk identity ls list them](docs/demo/demo.gif)
 

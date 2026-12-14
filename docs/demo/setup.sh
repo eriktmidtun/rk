@@ -8,6 +8,9 @@ rk setup --yes --from /opt/rk/kits >/dev/null
 # Two accounts, each with a default secret source that sbx would resolve on the host.
 rk identity create acme-max --ref "op://Acme/Claude Max/credential" >/dev/null 2>&1
 rk identity create personal --command "bw get password claude-personal" >/dev/null 2>&1
+. /usr/share/bash-completion/bash_completion
+. <(rk completion bash)
+bind 'set show-all-if-ambiguous on'   # one Tab lists the matches, so the recording shows them
 cd ~
-export PS1='$ '
+export PS1='\w $ '
 clear

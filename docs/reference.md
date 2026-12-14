@@ -26,7 +26,7 @@ suggests the command (`rk lss` → `did you mean rk ls?`). This also works one l
 
 | Command | What it does |
 | --- | --- |
-| `rk new` | Wizard for a new definition. Each step is prefilled; Enter accepts it. Flags answer steps up front, and `--yes` accepts every default. |
+| `rk new` | Wizard for a new definition. Each step is prefilled; Enter accepts it. Flags answer steps up front, and `--yes` accepts every default. Ends by asking whether to start the sandbox and attach; `--run` says yes up front. |
 | `rk configure [name]` | The `rk new` steps, prefilled from an existing definition. Shows a diff, saves, and offers `rk recreate`. |
 | `rk edit [name]` | Open the definition's `sbxenv.yaml` in `$VISUAL`, `$EDITOR` or `nvim`. |
 | `rk recreate [name]` | Remove the sandbox and create it again, for changes that only apply at creation. `--detach` creates it without attaching. |

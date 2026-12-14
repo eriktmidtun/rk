@@ -236,6 +236,16 @@ func Find(defs []Definition, name string) *Definition {
 	return nil
 }
 
+// FindDir is the definition in dir, or nil.
+func FindDir(defs []Definition, dir string) *Definition {
+	for i := range defs {
+		if filepath.Clean(defs[i].Dir) == filepath.Clean(dir) {
+			return &defs[i]
+		}
+	}
+	return nil
+}
+
 func Which(defs []Definition, path string) *Definition {
 	var best *Definition
 	for i, d := range defs {

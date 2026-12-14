@@ -85,8 +85,8 @@ created ~/sandboxes/acme/claude-web
 ```
 
 Add a sandbox for one repository. Without `--yes`, `rk new` asks each question with the
-default already filled in. The suggested name here is `claude-workspace-2`; `--name` picks
-another:
+default already filled in, and at the end asks whether to start the sandbox now. The
+suggested name here is `claude-workspace-2`; `--name` picks another:
 
 ```console
 $ rk new --yes --path webshop --name claude-webshop
@@ -98,10 +98,12 @@ $ rk new --yes --path webshop --name claude-webshop
 ✓ Kits        claude-home
 ✓ Account     log in inside the sandbox
 ✓ Template    none
-created ~/sandboxes/acme/claude-webshop, start it with: rk run claude-webshop
+created ~/sandboxes/acme/claude-webshop
+start it with: rk run claude-webshop
 ```
 
-Run it. `rk run` creates the sandbox the first time and attaches to it:
+Run it, or add `--run` to `rk new`. `rk run` creates the sandbox the first time and attaches
+to it:
 
 ```sh
 rk run claude-webshop

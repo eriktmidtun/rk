@@ -20,7 +20,7 @@ import (
 type newOpts struct {
 	tenant, kind, name, path, template, agent, identity string
 	kits                                                []string
-	yes                                                 bool
+	yes, run                                            bool
 }
 
 func ask(fields ...huh.Field) error {
@@ -51,6 +51,7 @@ func newCmd() *cobra.Command {
 	f.StringVar(&o.identity, "identity", "", "account (identity kit name)")
 	f.StringVar(&o.agent, "agent", core.DefaultAgent, "agent (only claude is supported for now)")
 	f.BoolVarP(&o.yes, "yes", "y", false, "accept every default without prompting")
+	f.BoolVar(&o.run, "run", false, "start the sandbox and attach once it is written (asked when not given)")
 	_ = c.RegisterFlagCompletionFunc("tenant", completeTenants)
 	_ = c.RegisterFlagCompletionFunc("identity", completeIdentities)
 	_ = c.RegisterFlagCompletionFunc("kind", cobra.FixedCompletions([]string{"workspace", "web"}, cobra.ShellCompDirectiveNoFileComp))
@@ -223,11 +224,40 @@ func (a *app) newWizard(o newOpts, given func(string) bool) error {
 	if err := core.WriteDefinition(spec, a.home); err != nil {
 		return err
 	}
-	fmt.Printf("created %s, start it with: rk run %s\n", core.CollapseHome(spec.Dir, a.home), spec.Name)
+	fmt.Println("created", core.CollapseHome(spec.Dir, a.home))
 	if action == "edit" {
-		return edit(filepath.Join(spec.Dir, core.EnvFile))
+		ed := editor()
+		if err := runAttached(ed[0], append(ed[1:], filepath.Join(spec.Dir, core.EnvFile))...); err != nil {
+			return err
+		}
+		// The edit may have renamed it or broken a rule: read it back before offering to start it.
+		fresh, err := load()
+		if err != nil {
+			return err
+		}
+		d := core.FindDir(fresh.defs, spec.Dir)
+		if d == nil {
+			for _, p := range fresh.problems {
+				fmt.Fprintln(os.Stderr, p)
+			}
+			return fmt.Errorf("%s is no longer a valid definition; fix it with rk edit", core.CollapseHome(spec.Dir, a.home))
+		}
+		spec.Name = d.Name
 	}
-	return nil
+	run := o.run
+	if prompt("run") {
+		run = true
+		if err := ask(huh.NewConfirm().Title("Start " + spec.Name + " now?").
+			Description("Creates the sandbox and attaches to it, like rk run.").
+			Value(&run)); err != nil {
+			return err
+		}
+	}
+	if !run {
+		fmt.Println("start it with: rk run " + spec.Name)
+		return nil
+	}
+	return a.runDefinition(spec.Name, spec.Dir)
 }
 
 func chooseKits(available []core.Kit, selected []string, interactive bool) ([]string, error) {

@@ -95,10 +95,16 @@ func (a *app) recreateAndRun(d core.Definition, force bool) error {
 	if err := a.removeSandbox(d, force); err != nil {
 		return err
 	}
+	return a.runDefinition(d.Name, d.Dir)
+}
+
+// runDefinition records the use and replaces rk with sbx env run, which creates the sandbox if
+// needed and attaches.
+func (a *app) runDefinition(name, dir string) error {
 	u := core.LoadUsage(a.usagePath)
-	u.Touch(d.Name, time.Now())
+	u.Touch(name, time.Now())
 	_ = u.Save(a.usagePath)
-	return sbx.Replace(sbx.EnvArgs("run", nil, d.Dir, nil)...)
+	return sbx.Replace(sbx.EnvArgs("run", nil, dir, nil)...)
 }
 
 func (a *app) recreate(d core.Definition, force bool) error {

@@ -5,7 +5,7 @@
 Output demo.mp4
 Require rk
 
-Set Shell bash
+Set Shell fish
 Set FontSize 16
 Set Width 1100
 Set Height 800
@@ -14,7 +14,7 @@ Set TypingSpeed 90ms
 Set Theme "Catppuccin Mocha"
 
 Hide
-Type "source /opt/rk/setup.sh" Enter
+Type " source /opt/rk/setup.fish" Enter
 Sleep 1s
 Show
 
@@ -59,7 +59,7 @@ Type "n" Sleep 2.5s
 
 # A second client, set up off camera, with a sandbox that uses the other account.
 Hide
-Type "clear; rk tenants new globex --yes --workspaces ~/work/globex >/dev/null; (cd ~/work/globex && rk new --yes --path billing --name claude-billing-globex --identity personal >/dev/null); clear" Enter
+Type " rk tenants new globex --yes --workspaces ~/work/globex >/dev/null; cd ~/work/globex; rk new --yes --path billing --name claude-billing-globex --identity personal >/dev/null; cd ~; clear" Enter
 Sleep 3s
 Show
 

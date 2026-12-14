@@ -37,8 +37,18 @@ After an upgrade, run the contract test against the real sbx:
 RK_SBX_CONTRACT=1 go test ./internal/sbx -run Contract -v
 ```
 
+It checks that:
+
+- rk still reads sbx's output: `ls`, `secret ls`, `kit.allowedSources`, and the "not found"
+  message of `env rm`;
+- sbx accepts what rk writes: `sbx env plan` on a workspace and a web definition that rk
+  renders, and `sbx kit inspect` on every kit in `kits/`;
+- the commands and flags rk passes on still exist, from their `--help`, such as `exec -i -t`
+  and `secret rm -f`.
+
 It changes almost nothing. It runs `sbx env rm` on a sandbox that doesn't exist, and stores and
-removes a throwaway global secret, `rk-contract-<pid>`.
+removes a throwaway global secret, `rk-contract-<pid>`. The `env plan` definitions are for
+sandboxes that don't exist, in a temporary folder.
 
 - **If it passes:** add the version it prints to `TestedVersions`.
 - **If it fails:** start from the parser fixtures in `internal/sbx/sbx_test.go`.

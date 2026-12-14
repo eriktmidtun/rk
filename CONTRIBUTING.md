@@ -30,7 +30,8 @@ All sbx calls live in `internal/sbx`:
 - **Read as text:** the list in `sbx settings get kit.allowedSources`, and the "not found"
   message of `sbx env rm`. Both are more likely to break when sbx changes.
 
-`rk doctor` warns when the installed sbx isn't in `TestedVersions` (`internal/sbx/version.go`).
+`rk doctor` warns when the installed sbx is outside `MinTested` to `MaxTested`
+(`internal/sbx/version.go`). Versions between the two count as tested.
 After an upgrade, run the contract test against the real sbx:
 
 ```sh
@@ -50,7 +51,7 @@ It changes almost nothing. It runs `sbx env rm` on a sandbox that doesn't exist,
 removes a throwaway global secret, `rk-contract-<pid>`. The `env plan` definitions are for
 sandboxes that don't exist, in a temporary folder.
 
-- **If it passes:** add the version it prints to `TestedVersions`.
+- **If it passes:** set `MaxTested` to the version it prints.
 - **If it fails:** start from the parser fixtures in `internal/sbx/sbx_test.go`.
 
 ## Documentation

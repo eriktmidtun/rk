@@ -221,14 +221,12 @@ func doctorVersion(report func(bool, string)) {
 		report(false, "sbx version ("+err.Error()+")")
 	case sbx.Tested(v):
 		report(true, "sbx "+v+" is a version rk is tested with")
+	case sbx.Compare(v, sbx.MinTested) < 0:
+		doctorNote("WARN", "sbx "+v+" is older than rk is tested with ("+sbx.TestedRange()+"); upgrade sbx")
 	default:
-		tested := "none yet"
-		if len(sbx.TestedVersions) > 0 {
-			tested = strings.Join(sbx.TestedVersions, ", ")
-		}
-		doctorNote("WARN", "sbx "+v+" is not a version rk is tested with (tested: "+tested+")")
+		doctorNote("WARN", "sbx "+v+" is newer than rk is tested with ("+sbx.TestedRange()+")")
 		fmt.Println("      from the rk repository: RK_SBX_CONTRACT=1 go test ./internal/sbx -run Contract -v")
-		fmt.Println("      and if it passes, add " + v + " to TestedVersions in internal/sbx/version.go")
+		fmt.Println("      and if it passes, set MaxTested to " + v + " in internal/sbx/version.go")
 	}
 }
 

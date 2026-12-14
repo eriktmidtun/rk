@@ -175,6 +175,6 @@ func TestContract(t *testing.T) {
 	})
 
 	if !t.Failed() && !Tested(v) {
-		t.Logf("sbx %s passed; add %q to TestedVersions in internal/sbx/version.go", v, v)
+		t.Logf("sbx %s passed; set MaxTested to %q in internal/sbx/version.go (or MinTested, if it is older)", v, v)
 	}
 }

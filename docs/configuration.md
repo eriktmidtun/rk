@@ -2,7 +2,8 @@
 
 rk reads one file, `~/.config/rk/rk.yaml`, plus the definitions in each tenant's definitions
 folder.
-`rk tenants new`, `rk identity` and `rk kit` write the file for you. This page lists every key.
+`rk tenants new`, `rk identity` and `rk kit` write the file for you, and `rk config` opens it
+in your editor. This page lists every key.
 
 ## Folder layout
 

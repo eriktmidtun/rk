@@ -65,7 +65,7 @@ func (a *app) newTenant(name string, o tenantOpts, given func(string) bool) erro
 			return err
 		}
 		if a.reg.Get(n) != nil {
-			return fmt.Errorf("%s is already registered; edit %s to change it", n, a.configName())
+			return fmt.Errorf("%s is already registered; change it with rk config", n)
 		}
 		return nil
 	}

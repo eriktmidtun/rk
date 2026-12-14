@@ -26,22 +26,25 @@ type app struct {
 	problems   []error
 }
 
-func load() (*app, error) {
-	// With RK_HOME set, the XDG variables are ignored so a scratch home never reaches the real files.
-	home := os.Getenv("RK_HOME")
-	configHome, stateHome := os.Getenv("XDG_CONFIG_HOME"), os.Getenv("XDG_STATE_HOME")
+// dirs are the home folder, $XDG_CONFIG_HOME and $XDG_STATE_HOME. With RK_HOME set, the XDG
+// variables are ignored so a scratch home never reaches the real files.
+func dirs() (home, configHome, stateHome string, err error) {
+	home = os.Getenv("RK_HOME")
 	if home != "" {
-		configHome, stateHome = "", ""
-	} else {
-		h, err := os.UserHomeDir()
-		if err != nil {
-			return nil, err
-		}
-		home = h
+		return home, "", "", nil
+	}
+	home, err = os.UserHomeDir()
+	return home, os.Getenv("XDG_CONFIG_HOME"), os.Getenv("XDG_STATE_HOME"), err
+}
+
+func load() (*app, error) {
+	home, configHome, stateHome, err := dirs()
+	if err != nil {
+		return nil, err
 	}
 	reg, err := core.LoadRegistryFrom(core.RegistryPath(home, configHome))
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w\nfix it with: rk config", err)
 	}
 	defs, problems := core.Scan(reg, home)
 	return &app{home: home, reg: reg, defs: defs, problems: problems, usagePath: core.UsagePath(home, stateHome), configHome: configHome}, nil
@@ -215,7 +218,7 @@ func newRootCmd() *cobra.Command {
 		envCmd("create", "Create the sandbox without attaching"),
 		rmCmd(),
 		envCmd("exec", "Run a command in the sandbox: rk exec <name> -- <cmd>"),
-		editCmd(), configureCmd(), lsCmd(), pickCmd(), whichCmd(), newCmd(), tenantsCmd(), doctorCmd(), templateCmd(), recreateCmd(), setupCmd(), identityCmd(), kitCmd(), shellCmd(),
+		editCmd(), configureCmd(), lsCmd(), pickCmd(), whichCmd(), newCmd(), tenantsCmd(), configCmd(), doctorCmd(), templateCmd(), recreateCmd(), setupCmd(), identityCmd(), kitCmd(), shellCmd(),
 	)
 	suggestSubcommands(root)
 	return root

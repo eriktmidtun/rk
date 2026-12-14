@@ -186,7 +186,8 @@ Run `rk --help`, or `rk <command> --help`. Every command is listed in
 
 ## Configuration
 
-`~/.config/rk/rk.yaml` lists the tenants. `rk tenants new` writes it, and you can edit it by hand:
+`~/.config/rk/rk.yaml` lists the tenants. `rk tenants new` writes it, and `rk config` opens it in
+your editor and checks it when you close it:
 
 ```yaml
 default: acme

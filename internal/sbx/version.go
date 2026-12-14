@@ -8,7 +8,7 @@ import (
 
 // TestedVersions are the sbx versions rk has passed the contract test against
 // (RK_SBX_CONTRACT=1 go test ./internal/sbx). Add a version here after it passes.
-var TestedVersions = []string{"0.53.0"}
+var TestedVersions = []string{"0.53.0", "0.56.0"}
 
 var versionRe = regexp.MustCompile(`\bv?(\d+\.\d+\.\d+)\b`)
 

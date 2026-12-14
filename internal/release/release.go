@@ -16,11 +16,11 @@ import (
 )
 
 const (
-	Repo   = "eriktmidtun/rake"
-	Module = "github.com/eriktmidtun/rake"
+	Repo   = "eriktmidtun/rk"
+	Module = "github.com/eriktmidtun/rk"
 )
 
-// version is set by release builds: -X github.com/eriktmidtun/rake/internal/release.version=v1.2.3
+// version is set by release builds: -X github.com/eriktmidtun/rk/internal/release.version=v1.2.3
 var version string
 
 // LatestURL is GitHub's API for the newest release; tests point it elsewhere.

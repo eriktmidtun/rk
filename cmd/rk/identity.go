@@ -14,8 +14,8 @@ import (
 	"github.com/charmbracelet/x/term"
 	"github.com/spf13/cobra"
 
-	"github.com/eriktmidtun/rake/internal/core"
-	"github.com/eriktmidtun/rake/internal/sbx"
+	"github.com/eriktmidtun/rk/internal/core"
+	"github.com/eriktmidtun/rk/internal/sbx"
 )
 
 const defaultSetupTokenCmd = "npx -y @anthropic-ai/claude-code setup-token"

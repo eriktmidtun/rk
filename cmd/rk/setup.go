@@ -9,9 +9,9 @@ import (
 	"github.com/charmbracelet/huh"
 	"github.com/spf13/cobra"
 
-	"github.com/eriktmidtun/rake/internal/core"
-	"github.com/eriktmidtun/rake/internal/release"
-	"github.com/eriktmidtun/rake/kits"
+	"github.com/eriktmidtun/rk/internal/core"
+	"github.com/eriktmidtun/rk/internal/release"
+	"github.com/eriktmidtun/rk/kits"
 )
 
 // findRepoKits is the kits folder to link from: --from, or kits/ of the clone rk runs in. It is

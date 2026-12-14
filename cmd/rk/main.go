@@ -12,8 +12,8 @@ import (
 	"github.com/charmbracelet/huh"
 	"github.com/spf13/cobra"
 
-	"github.com/eriktmidtun/rake/internal/core"
-	"github.com/eriktmidtun/rake/internal/release"
+	"github.com/eriktmidtun/rk/internal/core"
+	"github.com/eriktmidtun/rk/internal/release"
 )
 
 type app struct {
@@ -197,7 +197,7 @@ func newRootCmd() *cobra.Command {
 		Long: "Run Docker Sandboxes per client: each tenant's sandboxes, folders and accounts stay apart.\n\n" +
 			"rk finds, creates and runs sbx definitions (sbxenv.yaml) from any folder. Run rk with no\n" +
 			"arguments to pick a sandbox of the tenant you are in and attach to it.\n\n" +
-			"Docs: https://github.com/eriktmidtun/rake#readme",
+			"Docs: https://github.com/eriktmidtun/rk#readme",
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		RunE: func(cmd *cobra.Command, args []string) error {

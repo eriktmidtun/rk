@@ -49,8 +49,8 @@ kits into `~/.sbx/kits`:
 | How | Command |
 | --- | --- |
 | Homebrew, on macOS or Linux | `brew install eriktmidtun/tap/rk` |
-| Go 1.27 or later | `go install github.com/eriktmidtun/rake/cmd/rk@latest` |
-| From a clone, with [mise](https://mise.jdx.dev) | `git clone https://github.com/eriktmidtun/rake.git && cd rake && mise install && mise run install` |
+| Go 1.27 or later | `go install github.com/eriktmidtun/rk/cmd/rk@latest` |
+| From a clone, with [mise](https://mise.jdx.dev) | `git clone https://github.com/eriktmidtun/rk.git && cd rk && mise install && mise run install` |
 
 Built from a clone, `rk setup` links the kits instead of copying them, so editing a kit in
 the clone changes it for every sandbox. Then check your setup:

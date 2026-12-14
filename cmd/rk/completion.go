@@ -5,7 +5,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/eriktmidtun/rake/internal/core"
+	"github.com/eriktmidtun/rk/internal/core"
 )
 
 func completeSandboxes(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {

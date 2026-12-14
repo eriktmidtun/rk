@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/eriktmidtun/rake/internal/core"
+	"github.com/eriktmidtun/rk/internal/core"
 )
 
 func TestBuiltIn(t *testing.T) {

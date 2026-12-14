@@ -16,7 +16,7 @@ builds:
     goarch: [amd64, arm64]
     flags: [-trimpath]
     ldflags:
-      - -s -w -X github.com/eriktmidtun/rake/internal/release.version={{ .Version }}
+      - -s -w -X github.com/eriktmidtun/rk/internal/release.version={{ .Version }}
     mod_timestamp: "{{ .CommitTimestamp }}"
 
 archives:
@@ -34,14 +34,17 @@ changelog:
       - "^Merge "
 
 release:
+  github:
+    owner: eriktmidtun
+    name: rk
   footer: |
-    Install or upgrade: `brew install eriktmidtun/tap/rk`, or `go install github.com/eriktmidtun/rake/cmd/rk@{{ .Tag }}`.
+    Install or upgrade: `brew install eriktmidtun/tap/rk`, or `go install github.com/eriktmidtun/rk/cmd/rk@{{ .Tag }}`.
     Then run `rk setup` to update the shared kits.
 
 homebrew_casks:
   - name: rk
     description: Docker Sandboxes, made easy, with your data kept apart
-    homepage: https://github.com/eriktmidtun/rake
+    homepage: https://github.com/eriktmidtun/rk
     license: MIT
     repository:
       owner: eriktmidtun

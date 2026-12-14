@@ -11,7 +11,7 @@ import (
 	"github.com/charmbracelet/huh"
 	"github.com/spf13/cobra"
 
-	"github.com/eriktmidtun/rake/internal/core"
+	"github.com/eriktmidtun/rk/internal/core"
 )
 
 func tenantsCmd() *cobra.Command {

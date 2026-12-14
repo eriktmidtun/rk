@@ -5,8 +5,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/eriktmidtun/rake/internal/core"
-	"github.com/eriktmidtun/rake/internal/sbx"
+	"github.com/eriktmidtun/rk/internal/core"
+	"github.com/eriktmidtun/rk/internal/sbx"
 )
 
 func shellCmd() *cobra.Command {

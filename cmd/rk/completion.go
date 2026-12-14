@@ -1,12 +1,19 @@
 package main
 
 import (
+	"strings"
+
 	"github.com/spf13/cobra"
 
 	"rk/internal/core"
 )
 
 func completeSandboxes(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
+	all, _ := cmd.Flags().GetBool("all")
+	if cmd.DisableFlagParsing && len(args) > 0 && args[0] == "--all" {
+		// Commands that pass flags through to sbx see --all as a plain argument.
+		all, args = true, args[1:]
+	}
 	if len(args) > 0 {
 		return nil, cobra.ShellCompDirectiveNoFileComp
 	}
@@ -14,8 +21,16 @@ func completeSandboxes(cmd *cobra.Command, args []string, toComplete string) ([]
 	if err != nil {
 		return nil, cobra.ShellCompDirectiveNoFileComp
 	}
+	defs := a.defs
+	if !all {
+		if root := a.cwdRoot(); root != nil {
+			if local := core.ForTenant(a.defs, root.Tenant); anyHasPrefix(local, toComplete) {
+				defs = local
+			}
+		}
+	}
 	var out []string
-	for _, d := range a.defs {
+	for _, d := range defs {
 		desc := d.Tenant
 		if d.Workspace != "" {
 			desc += " " + core.CollapseHome(d.Workspace, a.home)
@@ -62,4 +77,14 @@ func completeTemplates(cmd *cobra.Command, args []string, toComplete string) ([]
 		out = append(out, t.Name)
 	}
 	return out, cobra.ShellCompDirectiveNoFileComp
+}
+
+// anyHasPrefix keeps another tenant's sandbox completable by name when nothing in the current tenant matches.
+func anyHasPrefix(defs []core.Definition, prefix string) bool {
+	for _, d := range defs {
+		if strings.HasPrefix(d.Name, prefix) {
+			return true
+		}
+	}
+	return false
 }

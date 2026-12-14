@@ -222,7 +222,7 @@ rk completion zsh  > "${fpath[1]}/_rk"
 rk completion fish > ~/.config/fish/completions/rk.fish
 ```
 
-Sandbox, tenant and account names complete too.
+Sandbox, tenant and account names complete too. Inside a tenant's workspaces, sandbox names come from that tenant only; add `--all` to see every tenant's.
 
 ## Documentation
 

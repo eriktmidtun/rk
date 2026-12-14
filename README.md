@@ -1,15 +1,15 @@
 # rake (rk)
 
-Run Docker Sandboxes per client: each tenant's sandboxes, folders and accounts stay apart.
+> in a zen sand garden, the rake keeps the patterns apart.
 
-`rk` is a thin wrapper around [Docker Sandboxes](https://docs.docker.com/ai/sandboxes/)' `sbx env`. You
-group your work into **tenants**, such as one per client. Each tenant has a workspaces folder,
-which sandboxes may mount, and a definitions folder holding one plain `sbxenv.yaml` per sandbox.
-`rk` finds, creates and runs those definitions from any folder. It refuses any definition that
-would mount another tenant's files or use an account the tenant isn't allowed to use. The
-definitions stay ordinary sbx files: `sbx env run <folder>` works without rk.
+[Docker Sandboxes](https://docs.docker.com/ai/sandboxes/), made easy, with your data kept apart.
+Split your work into **tenants**, such as a client, an employer or your own projects:
 
-> The name: in a zen sand garden, the rake keeps the patterns apart.
+- **Effortless sandboxes.** `rk new` sets one up in a few questions, and `rk run` starts it from any folder.
+  `rk identity` adds an LLM account in one command, and kits are shared across tenants and picked from a list.
+- **Separated data.** Tenants never share folders, and no sandbox can mount another tenant's files.
+- **Separated subscriptions.** Each tenant runs on its own Claude accounts.
+- **Plain sbx.** rk writes ordinary `sbxenv.yaml` files, so `sbx env run` works without it.
 
 ![rk tenants new picks a workspaces folder; rk new writes a sandbox for one repository with its own Claude account; rk ls lists two tenants, and rk run Tab completion offers only the current tenant's sandboxes](docs/demo/demo.gif)
 

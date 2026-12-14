@@ -58,7 +58,7 @@ func completeTemplates(cmd *cobra.Command, args []string, toComplete string) ([]
 		return nil, cobra.ShellCompDirectiveNoFileComp
 	}
 	var out []string
-	for _, t := range core.AvailableTemplates(a.contextRoot(), a.home) {
+	for _, t := range core.AvailableTemplates(a.reg, a.contextRoot(), a.home) {
 		out = append(out, t.Name)
 	}
 	return out, cobra.ShellCompDirectiveNoFileComp

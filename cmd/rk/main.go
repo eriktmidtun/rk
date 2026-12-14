@@ -82,7 +82,7 @@ func (a *app) pick(all bool) (*core.Definition, error) {
 	core.LoadUsage(a.home).Sort(candidates)
 	if len(candidates) == 0 {
 		a.warnProblems()
-		return nil, errors.New("no sandbox definitions found; create one with rk new or rk init")
+		return nil, errors.New("no sandbox definitions found; create one with rk new or rk tenants new")
 	}
 	var opts []huh.Option[int]
 	for i, d := range candidates {
@@ -180,8 +180,8 @@ func suggestSubcommands(c *cobra.Command) {
 
 func newRootCmd() *cobra.Command {
 	root := &cobra.Command{
-		Use:           "rk",
-		Short:         "Run Docker Sandboxes per client: each tenant's sandboxes, folders and accounts stay apart",
+		Use:   "rk",
+		Short: "Run Docker Sandboxes per client: each tenant's sandboxes, folders and accounts stay apart",
 		Long: "Run Docker Sandboxes per client: each tenant's sandboxes, folders and accounts stay apart.\n\n" +
 			"rk finds, creates and runs sbx definitions (sbxenv.yaml) from any folder. Run rk with no\n" +
 			"arguments to pick a sandbox of the tenant you are in and attach to it.\n\n" +
@@ -207,7 +207,7 @@ func newRootCmd() *cobra.Command {
 		envCmd("create", "Create the sandbox without attaching"),
 		rmCmd(),
 		envCmd("exec", "Run a command in the sandbox: rk exec <name> -- <cmd>"),
-		editCmd(), configureCmd(), lsCmd(), pickCmd(), whichCmd(), newCmd(), initCmd(), tenantsCmd(), doctorCmd(), templateCmd(), recreateCmd(), setupCmd(), identityCmd(), kitCmd(), shellCmd(),
+		editCmd(), configureCmd(), lsCmd(), pickCmd(), whichCmd(), newCmd(), tenantsCmd(), doctorCmd(), templateCmd(), recreateCmd(), setupCmd(), identityCmd(), kitCmd(), shellCmd(),
 	)
 	suggestSubcommands(root)
 	return root

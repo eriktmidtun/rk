@@ -15,19 +15,37 @@ import (
 const RegistryFile = ".rk.yaml"
 
 type Root struct {
-	Tenant     string   `yaml:"name"`
-	Projects   string   `yaml:"projects"`
-	Sbx        string   `yaml:"sbx"`
-	Identity   string   `yaml:"identity,omitempty"`
-	Identities []string `yaml:"identities,omitempty"`
-	// ExtraMounts are folders outside Projects that this tenant's sandboxes may also mount.
+	Tenant      string   `yaml:"name"`
+	Workspaces  string   `yaml:"workspaces"`
+	Definitions string   `yaml:"definitions"`
+	Identity    string   `yaml:"identity,omitempty"`
+	Identities  []string `yaml:"identities,omitempty"`
+	// ExtraMounts are folders outside Workspaces that this tenant's sandboxes may also mount.
 	ExtraMounts []string `yaml:"extraMounts,omitempty"`
-	Default     bool     `yaml:"-"`
+	// NamePattern overrides defaults.name for this tenant's new sandboxes.
+	NamePattern string `yaml:"namePattern,omitempty"`
+	Default     bool   `yaml:"-"`
+
+	// The keys before workspaces and definitions, read only to point at the rename.
+	OldProjects string `yaml:"projects,omitempty"`
+	OldSbx      string `yaml:"sbx,omitempty"`
+}
+
+// Defaults are the starting points rk offers for new tenants, sandboxes and templates.
+type Defaults struct {
+	Workspaces  string              `yaml:"workspaces,omitempty"`
+	Definitions string              `yaml:"definitions,omitempty"`
+	Name        string              `yaml:"name,omitempty"`
+	Kits        map[string][]string `yaml:"kits,omitempty"`
+	Template    string              `yaml:"template,omitempty"`
 }
 
 type Registry struct {
 	Default          string                  `yaml:"default,omitempty"`
 	IdentityKits     string                  `yaml:"identityKits,omitempty"`
+	SharedKits       string                  `yaml:"sharedKits,omitempty"`
+	SharedTemplates  string                  `yaml:"sharedTemplates,omitempty"`
+	Defaults         Defaults                `yaml:"defaults,omitempty"`
 	Cmd              []string                `yaml:"cmd,omitempty"`
 	RemoteKits       []RemoteKit             `yaml:"remoteKits,omitempty"`
 	RemoteIdentities []RemoteKit             `yaml:"remoteIdentities,omitempty"`
@@ -42,8 +60,22 @@ func (reg *Registry) IdentityKitsDir(home string) string {
 	return ExpandHome(reg.IdentityKits, home)
 }
 
-func (r Root) ProjectsDir(home string) string { return ExpandHome(r.Projects, home) }
-func (r Root) SbxDir(home string) string      { return ExpandHome(r.Sbx, home) }
+func (reg *Registry) SharedKitsDir(home string) string {
+	if reg.SharedKits == "" {
+		return filepath.Join(home, ".sbx", "kits")
+	}
+	return ExpandHome(reg.SharedKits, home)
+}
+
+func (reg *Registry) SharedTemplatesDir(home string) string {
+	if reg.SharedTemplates == "" {
+		return filepath.Join(home, ".sbx", "templates")
+	}
+	return ExpandHome(reg.SharedTemplates, home)
+}
+
+func (r Root) WorkspacesDir(home string) string  { return ExpandHome(r.Workspaces, home) }
+func (r Root) DefinitionsDir(home string) string { return ExpandHome(r.Definitions, home) }
 
 func (r Root) ExtraMountDirs(home string) []string {
 	dirs := make([]string, len(r.ExtraMounts))
@@ -53,9 +85,9 @@ func (r Root) ExtraMountDirs(home string) []string {
 	return dirs
 }
 
-// MountDirs are the folders this tenant's sandboxes may mount: the projects folder and the extra mounts.
+// MountDirs are the folders this tenant's sandboxes may mount: the workspaces folder and the extra mounts.
 func (r Root) MountDirs(home string) []string {
-	return append([]string{r.ProjectsDir(home)}, r.ExtraMountDirs(home)...)
+	return append([]string{r.WorkspacesDir(home)}, r.ExtraMountDirs(home)...)
 }
 
 func ExpandHome(p, home string) string {
@@ -107,8 +139,11 @@ func LoadRegistry(home string) (*Registry, error) {
 	}
 	seen := map[string]bool{}
 	for _, r := range reg.Tenants {
-		if r.Tenant == "" || r.Projects == "" || r.Sbx == "" {
-			return nil, fmt.Errorf("%s: every root needs tenant, projects and sbx", path)
+		if r.OldProjects != "" || r.OldSbx != "" {
+			return nil, fmt.Errorf("%s: tenant %s uses the old keys; rename projects: to workspaces: and sbx: to definitions:", path, r.Tenant)
+		}
+		if r.Tenant == "" || r.Workspaces == "" || r.Definitions == "" {
+			return nil, fmt.Errorf("%s: every tenant needs name, workspaces and definitions", path)
 		}
 		if seen[r.Tenant] {
 			return nil, fmt.Errorf("%s: tenant %q is listed twice", path, r.Tenant)
@@ -140,8 +175,8 @@ func (reg *Registry) Add(r Root, home string) error {
 	if reg.Get(r.Tenant) != nil {
 		return fmt.Errorf("tenant %q is already registered", r.Tenant)
 	}
-	r.Projects = CollapseHome(ExpandHome(r.Projects, home), home)
-	r.Sbx = CollapseHome(ExpandHome(r.Sbx, home), home)
+	r.Workspaces = CollapseHome(ExpandHome(r.Workspaces, home), home)
+	r.Definitions = CollapseHome(ExpandHome(r.Definitions, home), home)
 	r.Default = r.Tenant == reg.Default
 	reg.Tenants = append(reg.Tenants, r)
 	return nil
@@ -172,7 +207,7 @@ func (reg *Registry) Get(tenant string) *Root {
 
 func (reg *Registry) RootForPath(path, home string) *Root {
 	for i, r := range reg.Tenants {
-		if IsWithin(path, r.ProjectsDir(home)) || IsWithin(path, r.SbxDir(home)) {
+		if IsWithin(path, r.WorkspacesDir(home)) || IsWithin(path, r.DefinitionsDir(home)) {
 			return &reg.Tenants[i]
 		}
 	}
@@ -181,11 +216,18 @@ func (reg *Registry) RootForPath(path, home string) *Root {
 
 var tenantRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9-]*$`)
 
-func ValidateRoot(reg *Registry, r Root, home string) error {
-	if !tenantRe.MatchString(r.Tenant) {
-		return fmt.Errorf("tenant %q must be letters, digits and '-'", r.Tenant)
+func ValidateTenantName(name string) error {
+	if !tenantRe.MatchString(name) {
+		return fmt.Errorf("tenant %q must be letters, digits and '-'", name)
 	}
-	p, s := r.ProjectsDir(home), r.SbxDir(home)
+	return nil
+}
+
+func ValidateRoot(reg *Registry, r Root, home string) error {
+	if err := ValidateTenantName(r.Tenant); err != nil {
+		return err
+	}
+	p, s := r.WorkspacesDir(home), r.DefinitionsDir(home)
 	if IsWithin(s, p) || IsWithin(p, s) {
 		return fmt.Errorf("%s and %s must not contain each other", p, s)
 	}
@@ -202,7 +244,7 @@ func ValidateRoot(reg *Registry, r Root, home string) error {
 			continue
 		}
 		for _, mine := range append([]string{s}, r.MountDirs(home)...) {
-			for _, theirs := range append([]string{o.SbxDir(home)}, o.MountDirs(home)...) {
+			for _, theirs := range append([]string{o.DefinitionsDir(home)}, o.MountDirs(home)...) {
 				if IsWithin(mine, theirs) || IsWithin(theirs, mine) {
 					return fmt.Errorf("%s overlaps %s, which belongs to %s", mine, theirs, o.Tenant)
 				}

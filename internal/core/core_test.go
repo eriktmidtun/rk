@@ -21,11 +21,11 @@ func TestLoadRegistryExpandsTilde(t *testing.T) {
 	home := t.TempDir()
 	writeFile(t, filepath.Join(home, ".rk.yaml"), `tenants:
   - name: default
-    projects: ~/projects
-    sbx: ~/sbx-projects
+    workspaces: ~/projects
+    definitions: ~/sbx-projects
   - name: tenantb
-    projects: /abs/projects-tenantb
-    sbx: ~/sbx-projects-tenantb
+    workspaces: /abs/projects-tenantb
+    definitions: ~/sbx-projects-tenantb
 `)
 	reg, err := LoadRegistry(home)
 	if err != nil {
@@ -34,14 +34,14 @@ func TestLoadRegistryExpandsTilde(t *testing.T) {
 	if len(reg.Tenants) != 2 {
 		t.Fatalf("want 2 tenants, got %d", len(reg.Tenants))
 	}
-	if got := reg.Tenants[0].ProjectsDir(home); got != filepath.Join(home, "projects") {
-		t.Errorf("projects: got %s", got)
+	if got := reg.Tenants[0].WorkspacesDir(home); got != filepath.Join(home, "projects") {
+		t.Errorf("workspaces: got %s", got)
 	}
-	if got := reg.Tenants[1].ProjectsDir(home); got != "/abs/projects-tenantb" {
-		t.Errorf("abs projects: got %s", got)
+	if got := reg.Tenants[1].WorkspacesDir(home); got != "/abs/projects-tenantb" {
+		t.Errorf("abs workspaces: got %s", got)
 	}
-	if got := reg.Tenants[1].SbxDir(home); got != filepath.Join(home, "sbx-projects-tenantb") {
-		t.Errorf("sbx: got %s", got)
+	if got := reg.Tenants[1].DefinitionsDir(home); got != filepath.Join(home, "sbx-projects-tenantb") {
+		t.Errorf("definitions: got %s", got)
 	}
 }
 
@@ -49,8 +49,8 @@ func TestLoadRegistryDefault(t *testing.T) {
 	home := t.TempDir()
 	writeFile(t, filepath.Join(home, ".rk.yaml"), `default: acme
 tenants:
-  - {name: acme, projects: ~/projects, sbx: ~/sbx-projects}
-  - {name: tenantb, projects: ~/work/b, sbx: ~/work/b-sbx}
+  - {name: acme, workspaces: ~/projects, definitions: ~/sbx-projects}
+  - {name: tenantb, workspaces: ~/work/b, definitions: ~/work/b-sbx}
 `)
 	reg, err := LoadRegistry(home)
 	if err != nil {
@@ -63,7 +63,7 @@ tenants:
 		t.Errorf("DefaultRoot: %+v", reg.DefaultRoot())
 	}
 
-	writeFile(t, filepath.Join(home, ".rk.yaml"), "default: nobody\ntenants:\n  - {name: acme, projects: ~/p, sbx: ~/s}\n")
+	writeFile(t, filepath.Join(home, ".rk.yaml"), "default: nobody\ntenants:\n  - {name: acme, workspaces: ~/p, definitions: ~/s}\n")
 	if _, err := LoadRegistry(home); err == nil {
 		t.Fatal("want error when default names an unknown tenant")
 	}
@@ -72,7 +72,7 @@ tenants:
 func TestSaveKeepsDefault(t *testing.T) {
 	home := t.TempDir()
 	reg := &Registry{}
-	if err := reg.Add(Root{Tenant: "acme", Projects: "~/projects", Sbx: "~/sbx-projects"}, home); err != nil {
+	if err := reg.Add(Root{Tenant: "acme", Workspaces: "~/projects", Definitions: "~/sbx-projects"}, home); err != nil {
 		t.Fatal(err)
 	}
 	reg.SetDefault("acme")
@@ -98,8 +98,8 @@ func TestLoadRegistryMissingFileIsEmpty(t *testing.T) {
 func TestLoadRegistryRejectsDuplicateTenant(t *testing.T) {
 	home := t.TempDir()
 	writeFile(t, filepath.Join(home, ".rk.yaml"), `tenants:
-  - {name: a, projects: ~/p1, sbx: ~/s1}
-  - {name: a, projects: ~/p2, sbx: ~/s2}
+  - {name: a, workspaces: ~/p1, definitions: ~/s1}
+  - {name: a, workspaces: ~/p2, definitions: ~/s2}
 `)
 	if _, err := LoadRegistry(home); err == nil {
 		t.Fatal("want error for duplicate tenant")
@@ -109,10 +109,10 @@ func TestLoadRegistryRejectsDuplicateTenant(t *testing.T) {
 func TestAddRootSavesTildePaths(t *testing.T) {
 	home := t.TempDir()
 	reg := &Registry{}
-	if err := reg.Add(Root{Tenant: "tenantb", Projects: filepath.Join(home, "projects-tenantb"), Sbx: filepath.Join(home, "sbx-projects-tenantb")}, home); err != nil {
+	if err := reg.Add(Root{Tenant: "tenantb", Workspaces: filepath.Join(home, "projects-tenantb"), Definitions: filepath.Join(home, "sbx-projects-tenantb")}, home); err != nil {
 		t.Fatal(err)
 	}
-	if err := reg.Add(Root{Tenant: "tenantb", Projects: "x", Sbx: "y"}, home); err == nil {
+	if err := reg.Add(Root{Tenant: "tenantb", Workspaces: "x", Definitions: "y"}, home); err == nil {
 		t.Fatal("want error when adding an existing tenant")
 	}
 	if err := reg.Save(home); err != nil {
@@ -131,8 +131,8 @@ func TestAddRootSavesTildePaths(t *testing.T) {
 func TestTenantForCwdMatchesWholeSegments(t *testing.T) {
 	home := "/h"
 	reg := &Registry{Tenants: []Root{
-		{Tenant: "acme", Projects: "~/projects", Sbx: "~/sbx-projects"},
-		{Tenant: "tenantb", Projects: "~/projects-tenantb", Sbx: "~/sbx-projects-tenantb"},
+		{Tenant: "acme", Workspaces: "~/projects", Definitions: "~/sbx-projects"},
+		{Tenant: "tenantb", Workspaces: "~/projects-tenantb", Definitions: "~/sbx-projects-tenantb"},
 	}}
 	cases := map[string]string{
 		"/h/projects":                    "acme",
@@ -159,8 +159,8 @@ func TestTenantForCwdMatchesWholeSegments(t *testing.T) {
 func setupRoots(t *testing.T) (string, *Registry) {
 	home := t.TempDir()
 	reg := &Registry{Default: "acme", Tenants: []Root{
-		{Tenant: "acme", Projects: "~/projects", Sbx: "~/sbx-projects", Default: true},
-		{Tenant: "tenantb", Projects: "~/projects-tenantb", Sbx: "~/sbx-projects-tenantb"},
+		{Tenant: "acme", Workspaces: "~/projects", Definitions: "~/sbx-projects", Default: true},
+		{Tenant: "tenantb", Workspaces: "~/projects-tenantb", Definitions: "~/sbx-projects-tenantb"},
 	}}
 	return home, reg
 }
@@ -181,7 +181,7 @@ func TestScanFindsDefinitions(t *testing.T) {
 	}
 	d := Find(defs, "claude-projects")
 	if d == nil || d.Tenant != "acme" || d.Dir != filepath.Join(home, "sbx-projects/claude-projects") {
-		t.Errorf("claude-projects: %+v", d)
+		t.Errorf("claude-workspaces: %+v", d)
 	}
 	if d.Workspace != filepath.Join(home, "projects") {
 		t.Errorf("workspace not resolved relative to file: %s", d.Workspace)
@@ -226,23 +226,9 @@ func TestScanFlagsWorkspaceObjectForm(t *testing.T) {
 }
 
 func TestValidName(t *testing.T) {
-	primary := Root{Tenant: "acme", Default: true}
-	b := Root{Tenant: "tenantb"}
-	cases := []struct {
-		name string
-		root Root
-		ok   bool
-	}{
-		{"claude-web", primary, true},
-		{"claude-web", b, false},
-		{"claude-web-tenantb", b, true},
-		{"bad name", primary, false},
-		{"", primary, false},
-	}
-	for _, c := range cases {
-		err := ValidateName(c.name, c.root)
-		if (err == nil) != c.ok {
-			t.Errorf("ValidateName(%q,%q) = %v", c.name, c.root.Tenant, err)
+	for name, ok := range map[string]bool{"claude-web": true, "web.tenantb_2": true, "bad name": false, "": false, "-x": false} {
+		if err := ValidateName(name); (err == nil) != ok {
+			t.Errorf("ValidateName(%q) = %v", name, err)
 		}
 	}
 }
@@ -283,8 +269,8 @@ func TestScanReadsTemplate(t *testing.T) {
 
 func TestValidateRoot(t *testing.T) {
 	home := "/h"
-	reg := &Registry{Tenants: []Root{{Tenant: "acme", Projects: "~/projects", Sbx: "~/sbx-projects"}}}
-	r := func(c, p, s string) Root { return Root{Tenant: c, Projects: p, Sbx: s} }
+	reg := &Registry{Tenants: []Root{{Tenant: "acme", Workspaces: "~/projects", Definitions: "~/sbx-projects"}}}
+	r := func(c, p, s string) Root { return Root{Tenant: c, Workspaces: p, Definitions: s} }
 	cases := []struct {
 		root Root
 		ok   bool
@@ -315,7 +301,7 @@ func TestScanFlagsAdditionalWorkspaceOutsideTenantProjects(t *testing.T) {
 
 func TestLoadRegistryCmd(t *testing.T) {
 	home := t.TempDir()
-	writeFile(t, filepath.Join(home, ".rk.yaml"), "cmd: [--permission-mode, auto]\ntenants:\n  - {name: a, projects: ~/p, sbx: ~/s}\n")
+	writeFile(t, filepath.Join(home, ".rk.yaml"), "cmd: [--permission-mode, auto]\ntenants:\n  - {name: a, workspaces: ~/p, definitions: ~/s}\n")
 	reg, err := LoadRegistry(home)
 	if err != nil {
 		t.Fatal(err)
@@ -366,10 +352,10 @@ func TestScanAllowsExtraMounts(t *testing.T) {
 func TestValidateRootExtraMounts(t *testing.T) {
 	home := "/h"
 	reg := &Registry{Tenants: []Root{
-		{Tenant: "acme", Projects: "~/projects", Sbx: "~/sbx-projects", ExtraMounts: []string{"~/.config/acme"}},
+		{Tenant: "acme", Workspaces: "~/projects", Definitions: "~/sbx-projects", ExtraMounts: []string{"~/.config/acme"}},
 	}}
 	r := func(extra ...string) Root {
-		return Root{Tenant: "tenantc", Projects: "~/code-c", Sbx: "~/sbx-c", ExtraMounts: extra}
+		return Root{Tenant: "tenantc", Workspaces: "~/code-c", Definitions: "~/sbx-c", ExtraMounts: extra}
 	}
 	cases := []struct {
 		root Root

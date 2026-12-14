@@ -46,10 +46,11 @@ func setupCmd() *cobra.Command {
 	var from string
 	c := &cobra.Command{
 		Use:   "setup",
-		Short: "Symlink the kits in the rk repository into ~/.sbx/kits",
-		Long: "Links each kit in <repo>/kits into ~/.sbx/kits, so edits in the repository apply\n" +
-			"directly. Existing kit folders that differ from the repository, and links that point\n" +
-			"elsewhere, are only replaced after you confirm.",
+		Short: "Symlink the kits in the rk repository into the shared kits folder",
+		Long: "Links each kit in <repo>/kits into the shared kits folder (sharedKits in ~/.rk.yaml,\n" +
+			"default ~/.sbx/kits), so edits in the repository apply directly. Existing kit folders\n" +
+			"that differ from the repository, and links that point elsewhere, are only replaced\n" +
+			"after you confirm.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			a, err := load()
@@ -60,7 +61,7 @@ func setupCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			dest := core.SharedKitsDir(a.home)
+			dest := a.reg.SharedKitsDir(a.home)
 			if err := os.MkdirAll(dest, 0o755); err != nil {
 				return err
 			}

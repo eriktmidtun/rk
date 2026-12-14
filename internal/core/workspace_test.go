@@ -3,12 +3,13 @@ package core
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
 func TestWorkspaceChoices(t *testing.T) {
 	home := t.TempDir()
-	root := Root{Tenant: "acme", Projects: "~/projects", Sbx: "~/sbx-projects", Default: true}
+	root := Root{Tenant: "acme", Workspaces: "~/projects", Definitions: "~/sbx-projects", Default: true}
 	p := filepath.Join(home, "projects")
 	for _, d := range []string{"web-app/.git", "api", ".hidden", "zeta/.git"} {
 		if err := os.MkdirAll(filepath.Join(p, d), 0o755); err != nil {
@@ -51,24 +52,21 @@ func TestPreselectWorkspace(t *testing.T) {
 	}
 }
 
-func TestSuggestName(t *testing.T) {
-	home := "/h"
-	acme := Root{Tenant: "acme", Projects: "~/projects", Default: true}
-	b := Root{Tenant: "tenantb", Projects: "~/work/b"}
-	cases := []struct {
-		root Root
-		ws   string
-		want string
-	}{
-		{acme, "/h/projects", "claude-projects"},
-		{acme, "/h/projects/web-app", "claude-web-app"},
-		{acme, "/h/projects/My Repo", "claude-my-repo"},
-		{b, "/h/work/b", "claude-projects-tenantb"},
-		{b, "/h/work/b/api", "claude-api-tenantb"},
-	}
-	for _, c := range cases {
-		if got := SuggestName(c.root, c.ws, home); got != c.want {
-			t.Errorf("%s: got %s want %s", c.ws, got, c.want)
+func TestFolderCandidates(t *testing.T) {
+	home := t.TempDir()
+	for _, d := range []string{"code/a", "code/b", ".hidden/x", "Library/x", "work/acme/repo", "notes"} {
+		if err := os.MkdirAll(filepath.Join(home, d), 0o755); err != nil {
+			t.Fatal(err)
 		}
+	}
+	reg := &Registry{Tenants: []Root{{Tenant: "acme", Workspaces: "~/work/acme", Definitions: "~/sandboxes/acme"}}}
+	var got []string
+	for _, p := range FolderCandidates(reg, home) {
+		rel, _ := filepath.Rel(home, p)
+		got = append(got, rel)
+	}
+	want := []string{"code", "code/a", "code/b", "notes"}
+	if strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Errorf("got %v want %v", got, want)
 	}
 }

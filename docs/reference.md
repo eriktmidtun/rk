@@ -32,14 +32,16 @@ suggests the command (`rk lss` → `did you mean rk ls?`). This also works one l
 | `rk recreate [name]` | Remove the sandbox and create it again, for changes that only apply at creation. `--detach` creates it without attaching. |
 | `rk rm [name]` | Remove the sandbox, which is fine if it never existed, then ask whether to delete the definition too. `--definition` deletes it without asking. |
 | `rk ls` | List valid definitions across all tenants. `--json` for scripts. |
-| `rk pick` | Pick a sandbox and print its name. `--web` prints the current tenant's `claude-web` without asking. |
+| `rk pick` | Pick a sandbox and print its name. `--web` prints the current tenant's web sandbox without asking: the one its name pattern gives, or else its only definition without a workspace. |
 | `rk which <path>` | Print the sandbox whose workspace contains `<path>` (the deepest match). |
 
 The `rk new` steps are agent, tenant, kind, workspace, name, kits, account and template:
 
 - **Agent:** only Claude Code for now.
-- **Kind:** `workspace` mounts a folder from the projects folder; `web` has no workspace and an
-  open network.
+- **Kind:** `workspace` mounts a folder from the workspaces folder; `web` has no workspace and
+  an open network.
+- **Name:** from the tenant's name pattern, `<agent>-<kind>-<tenant>` unless
+  [configured](configuration.md#patterns), with `-2`, `-3` added when it's taken.
 
 `rk configure` keeps the name and tenant. A kit in the definition that rk doesn't know is shown
 as `(in definition)`, so you can keep it or drop it. Changing the account swaps its `secrets:`
@@ -49,8 +51,10 @@ entry for the new account's default.
 
 | Command | What it does |
 | --- | --- |
-| `rk init <tenant>` | Create the tenant's folders, a git repo for its definitions, and the `claude-projects` and `claude-web` definitions, and register it. Safe to rerun: existing folders and definitions are kept. |
-| `rk tenants` | List tenants and their folders, marking missing ones. `--json` for scripts. |
+| `rk tenants new [name]` | Wizard for a new tenant: its name, workspaces folder (a filterable list of the folders in your home folder, or any path), definitions folder, whether it's the default, and which starter sandboxes to write: one that mounts the whole workspaces folder, and a web one. Creates the folders and a git repo for the definitions, and registers the tenant. Existing folders are kept. `--yes` needs `--workspaces` or `defaults.workspaces`. |
+| `rk tenants ls` | List tenants and their folders, marking missing ones. `--json` for scripts. |
+
+To change a registered tenant, edit `~/.rk.yaml`.
 
 ## Accounts
 
@@ -68,7 +72,7 @@ entry for the new account's default.
 
 | Command | What it does |
 | --- | --- |
-| `rk setup` | Link the repository's `kits/` into `~/.sbx/kits`. Run it from the repository, or pass `--from <repo>/kits`. |
+| `rk setup` | Link the repository's `kits/` into the shared kits folder, `~/.sbx/kits` unless `sharedKits` says otherwise. Run it from the repository, or pass `--from <repo>/kits`. |
 | `rk kit add-remote <name> <source>` | Register a kit that sbx loads from git or a registry. |
 | `rk kit rm <name>` | Unregister a remote kit. |
 | `rk template build <name>` | Build `templates/<name>/Dockerfile`, load it into sbx, and offer to recreate the sandboxes that use it. |
@@ -85,7 +89,7 @@ See [kits.md](kits.md).
 
 ## JSON output
 
-`rk ls --json` and `rk tenants --json` print an array, or `[]` when there is nothing:
+`rk ls --json` and `rk tenants ls --json` print an array, or `[]` when there is nothing:
 
 - Paths are absolute.
 - `kits` are the sources sbx gets, with local kits as absolute paths.
@@ -93,14 +97,14 @@ See [kits.md](kits.md).
 - Definitions that break a rule are left out, and reported on stderr.
 
 ```json
-[{"name": "claude-repo-globex", "tenant": "globex", "dir": "/home/me/work/globex/sandboxes/claude-repo-globex",
-  "agent": "claude", "workspace": "/home/me/work/globex/code/repo", "additionalWorkspaces": ["/home/me/.config/shared-tool"],
+[{"name": "claude-repo-globex", "tenant": "globex", "dir": "/home/me/sandboxes/globex/claude-repo-globex",
+  "agent": "claude", "workspace": "/home/me/work/globex/repo", "additionalWorkspaces": ["/home/me/.config/shared-tool"],
   "kits": ["/home/me/.sbx/kits/claude-home", "git+ssh://git@github.com/initech/sbx-kit-initech.git"],
   "identity": "initech", "template": "", "secrets": ["initech"]}]
 ```
 
 ```json
-[{"name": "globex", "projects": "/home/me/work/globex/code", "sbx": "/home/me/work/globex/sandboxes",
+[{"name": "globex", "workspaces": "/home/me/work/globex", "definitions": "/home/me/sandboxes/globex",
   "extraMounts": ["/home/me/.config/shared-tool"], "identity": "", "identities": [], "default": false}]
 ```
 

@@ -20,8 +20,8 @@ type DefinitionListing struct {
 
 type TenantListing struct {
 	Name        string   `json:"name"`
-	Projects    string   `json:"projects"`
-	Sbx         string   `json:"sbx"`
+	Workspaces  string   `json:"workspaces"`
+	Definitions string   `json:"definitions"`
 	ExtraMounts []string `json:"extraMounts"`
 	Identity    string   `json:"identity"`
 	Identities  []string `json:"identities"`
@@ -64,8 +64,8 @@ func ListTenants(reg *Registry, home string) []TenantListing {
 	for _, r := range reg.Tenants {
 		out = append(out, TenantListing{
 			Name:        r.Tenant,
-			Projects:    r.ProjectsDir(home),
-			Sbx:         r.SbxDir(home),
+			Workspaces:  r.WorkspacesDir(home),
+			Definitions: r.DefinitionsDir(home),
 			ExtraMounts: nonNil(r.ExtraMountDirs(home)),
 			Identity:    r.Identity,
 			Identities:  nonNil(r.Identities),

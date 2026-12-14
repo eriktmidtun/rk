@@ -3,7 +3,6 @@ package core
 import (
 	"os"
 	"path/filepath"
-	"strings"
 )
 
 type Template struct {
@@ -13,7 +12,7 @@ type Template struct {
 	Tenant string
 }
 
-func listTemplates(dir string, root *Root) []Template {
+func listTemplates(reg *Registry, dir string, root *Root) []Template {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return nil
@@ -24,23 +23,21 @@ func listTemplates(dir string, root *Root) []Template {
 		if _, err := os.Stat(filepath.Join(p, "Dockerfile")); err != nil {
 			continue
 		}
-		ref := "rk/" + e.Name() + ":latest"
 		tenant := ""
 		if root != nil {
 			tenant = root.Tenant
-			ref = "rk/" + e.Name() + "-" + strings.ToLower(tenant) + ":latest"
 		}
-		out = append(out, Template{Name: e.Name(), Dir: p, Ref: ref, Tenant: tenant})
+		out = append(out, Template{Name: e.Name(), Dir: p, Ref: reg.TemplateRef(e.Name(), tenant), Tenant: tenant})
 	}
 	return out
 }
 
-func AvailableTemplates(root *Root, home string) []Template {
+func AvailableTemplates(reg *Registry, root *Root, home string) []Template {
 	var out []Template
 	if root != nil {
-		out = listTemplates(filepath.Join(root.SbxDir(home), "templates"), root)
+		out = listTemplates(reg, filepath.Join(root.DefinitionsDir(home), "templates"), root)
 	}
-	return append(out, listTemplates(SharedTemplatesDir(home), nil)...)
+	return append(out, listTemplates(reg, reg.SharedTemplatesDir(home), nil)...)
 }
 
 func FindTemplate(ts []Template, name string) *Template {

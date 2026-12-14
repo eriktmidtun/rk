@@ -70,12 +70,13 @@ func TestWrittenStarterScansBack(t *testing.T) {
 
 func TestDefaultSpecs(t *testing.T) {
 	home := "/h"
-	root := Root{Tenant: "tenantb", Projects: "~/projects-tenantb", Sbx: "~/sbx-projects-tenantb"}
-	ws := DefaultSpec(KindWorkspace, root, home)
-	if ws.Name != "claude-projects-tenantb" || ws.Workspace != "/h/projects-tenantb" || ws.Dir != "/h/sbx-projects-tenantb/claude-projects-tenantb" {
+	root := Root{Tenant: "tenantb", Workspaces: "~/projects-tenantb", Definitions: "~/sbx-projects-tenantb"}
+	reg := &Registry{}
+	ws := DefaultSpec(reg, KindWorkspace, root, home)
+	if ws.Name != "claude-workspace-tenantb" || ws.Workspace != "/h/projects-tenantb" || ws.Dir != "/h/sbx-projects-tenantb/claude-workspace-tenantb" {
 		t.Errorf("workspace spec: %+v", ws)
 	}
-	web := DefaultSpec(KindWeb, Root{Tenant: "acme", Projects: "~/projects", Sbx: "~/sbx-projects", Default: true}, home)
+	web := DefaultSpec(reg, KindWeb, Root{Tenant: "acme", Workspaces: "~/projects", Definitions: "~/sbx-projects", Default: true}, home)
 	if web.Name != "claude-web" || web.Workspace != "" {
 		t.Errorf("web spec: %+v", web)
 	}
@@ -83,7 +84,7 @@ func TestDefaultSpecs(t *testing.T) {
 
 func TestAvailableKitsAndDefaults(t *testing.T) {
 	home := t.TempDir()
-	root := Root{Tenant: "tenantb", Projects: "~/projects-tenantb", Sbx: "~/sbx-projects-tenantb"}
+	root := Root{Tenant: "tenantb", Workspaces: "~/projects-tenantb", Definitions: "~/sbx-projects-tenantb"}
 	writeFile(t, filepath.Join(home, ".sbx/kits/claude-home/claude-home.yaml"), "kind: mixin\n")
 	writeFile(t, filepath.Join(home, ".sbx/kits/open-network/open-network.yaml"), "kind: mixin\n")
 	writeFile(t, filepath.Join(home, "sbx-projects-tenantb/kits/vpn/spec.yaml"), "kind: mixin\n")
@@ -91,15 +92,16 @@ func TestAvailableKitsAndDefaults(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(home, ".sbx/kits/not-a-kit"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	kits := AvailableKits(root, home)
+	reg := &Registry{}
+	kits := AvailableKits(reg, root, home)
 	if len(kits) != 3 {
 		t.Fatalf("want 3 kits, got %+v", kits)
 	}
-	web := DefaultKits(KindWeb, kits)
+	web := DefaultKits(reg.DefaultKitNames(KindWeb), kits)
 	if len(web) != 2 {
 		t.Errorf("web defaults: %v", web)
 	}
-	ws := DefaultKits(KindWorkspace, kits)
+	ws := DefaultKits(reg.DefaultKitNames(KindWorkspace), kits)
 	if len(ws) != 1 || filepath.Base(ws[0]) != "claude-home" {
 		t.Errorf("workspace defaults: %v", ws)
 	}

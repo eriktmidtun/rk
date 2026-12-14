@@ -104,7 +104,7 @@ func (a *app) configureWizard(d core.Definition, force bool) error {
 		done("Secret", s.Describe())
 	}
 
-	if c.Template, err = chooseTemplate(core.AvailableTemplates(root, a.home), d.Template, true); err != nil {
+	if c.Template, err = chooseTemplate(core.AvailableTemplates(a.reg, root, a.home), d.Template, true); err != nil {
 		return err
 	}
 	done("Template", orNone(c.Template))

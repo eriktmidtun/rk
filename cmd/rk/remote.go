@@ -173,7 +173,7 @@ func addRemoteCmd(identity bool) *cobra.Command {
 				}
 			}
 			for _, r := range a.reg.Tenants {
-				for _, k := range core.AvailableKits(r, a.home) {
+				for _, k := range core.AvailableKits(a.reg, r, a.home) {
 					if k.Name == name {
 						return fmt.Errorf("a local kit named %s exists in %s; pick another name", name, core.CollapseHome(k.Path, a.home))
 					}

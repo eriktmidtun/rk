@@ -14,7 +14,7 @@ type WorkspaceChoice struct {
 }
 
 func WorkspaceChoices(root Root, home string) []WorkspaceChoice {
-	p := root.ProjectsDir(home)
+	p := root.WorkspacesDir(home)
 	out := []WorkspaceChoice{{Path: p, All: true}}
 	entries, err := os.ReadDir(p)
 	if err != nil {
@@ -42,14 +42,45 @@ func PreselectWorkspace(choices []WorkspaceChoice, cwd string) string {
 
 var nonName = regexp.MustCompile(`[^a-z0-9._-]+`)
 
-func SuggestName(root Root, workspace, home string) string {
-	if filepath.Clean(workspace) == root.ProjectsDir(home) {
-		return DefaultName(KindWorkspace, root)
+// skipFolders are folders under home that never hold code: macOS system folders and package caches.
+var skipFolders = map[string]bool{"Library": true, "Applications": true, "node_modules": true}
+
+// FolderCandidates are the folders under home, two levels deep, that could be a new tenant's
+// workspaces folder: not hidden, and not overlapping any tenant's folders.
+func FolderCandidates(reg *Registry, home string) []string {
+	var taken []string
+	for _, r := range reg.Tenants {
+		taken = append(taken, r.DefinitionsDir(home))
+		taken = append(taken, r.MountDirs(home)...)
 	}
-	base := strings.Trim(nonName.ReplaceAllString(strings.ToLower(filepath.Base(workspace)), "-"), "-.")
-	name := "claude-" + base
-	if !root.Default {
-		name += "-" + root.Tenant
+	free := func(p string) bool {
+		for _, t := range taken {
+			if IsWithin(p, t) || IsWithin(t, p) {
+				return false
+			}
+		}
+		return true
 	}
-	return name
+	var out []string
+	var walk func(dir string, depth int)
+	walk = func(dir string, depth int) {
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			return
+		}
+		for _, e := range entries {
+			if !e.IsDir() || strings.HasPrefix(e.Name(), ".") || skipFolders[e.Name()] {
+				continue
+			}
+			p := filepath.Join(dir, e.Name())
+			if free(p) {
+				out = append(out, p)
+			}
+			if depth < 2 {
+				walk(p, depth+1)
+			}
+		}
+	}
+	walk(home, 1)
+	return out
 }

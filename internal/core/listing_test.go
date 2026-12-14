@@ -12,11 +12,11 @@ func TestListDefinitionsJSON(t *testing.T) {
 	writeFile(t, filepath.Join(home, ".rk.yaml"), `default: acme
 tenants:
   - name: acme
-    projects: ~/projects
-    sbx: ~/sbx-projects
+    workspaces: ~/projects
+    definitions: ~/sbx-projects
   - name: tenantb
-    projects: ~/projects-tenantb
-    sbx: ~/sbx-projects-tenantb
+    workspaces: ~/projects-tenantb
+    definitions: ~/sbx-projects-tenantb
     extraMounts: [~/.config/shared-tool]
 remoteKits:
   - name: playwright
@@ -80,13 +80,13 @@ func TestListTenantsJSON(t *testing.T) {
 	writeFile(t, filepath.Join(home, ".rk.yaml"), `default: acme
 tenants:
   - name: acme
-    projects: ~/projects
-    sbx: /abs/sbx-projects
+    workspaces: ~/projects
+    definitions: /abs/sbx-projects
     identity: acme-max
     identities: [acme-max, other]
   - name: tenantb
-    projects: ~/projects-tenantb
-    sbx: ~/sbx-projects-tenantb
+    workspaces: ~/projects-tenantb
+    definitions: ~/sbx-projects-tenantb
     extraMounts: [~/.config/shared-tool, /opt/shared]
 `)
 	reg, err := LoadRegistry(home)
@@ -97,8 +97,8 @@ tenants:
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := `[{"name":"acme","projects":"H/projects","sbx":"/abs/sbx-projects","extraMounts":[],"identity":"acme-max","identities":["acme-max","other"],"default":true},` +
-		`{"name":"tenantb","projects":"H/projects-tenantb","sbx":"H/sbx-projects-tenantb","extraMounts":["H/.config/shared-tool","/opt/shared"],"identity":"","identities":[],"default":false}]`
+	want := `[{"name":"acme","workspaces":"H/projects","definitions":"/abs/sbx-projects","extraMounts":[],"identity":"acme-max","identities":["acme-max","other"],"default":true},` +
+		`{"name":"tenantb","workspaces":"H/projects-tenantb","definitions":"H/sbx-projects-tenantb","extraMounts":["H/.config/shared-tool","/opt/shared"],"identity":"","identities":[],"default":false}]`
 	if got := string(data); got != strings.ReplaceAll(want, "H/", home+"/") {
 		t.Errorf("got\n%s", got)
 	}

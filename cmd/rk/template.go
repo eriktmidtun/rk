@@ -33,9 +33,9 @@ func templateCmd() *cobra.Command {
 					return fmt.Errorf("tenant %q is not registered", tenant)
 				}
 			}
-			t := core.FindTemplate(core.AvailableTemplates(root, a.home), args[0])
+			t := core.FindTemplate(core.AvailableTemplates(a.reg, root, a.home), args[0])
 			if t == nil {
-				return fmt.Errorf("no template %q in %s or the current tenant's templates/ (pass --tenant)", args[0], core.CollapseHome(core.SharedTemplatesDir(a.home), a.home))
+				return fmt.Errorf("no template %q in %s or the current tenant's templates/ (pass --tenant)", args[0], core.CollapseHome(a.reg.SharedTemplatesDir(a.home), a.home))
 			}
 			return a.buildTemplate(*t)
 		},
@@ -51,9 +51,9 @@ func templateCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			all := core.AvailableTemplates(nil, a.home)
+			all := core.AvailableTemplates(a.reg, nil, a.home)
 			for i := range a.reg.Tenants {
-				all = append(all, core.AvailableTemplates(&a.reg.Tenants[i], a.home)...)
+				all = append(all, core.AvailableTemplates(a.reg, &a.reg.Tenants[i], a.home)...)
 			}
 			seen := map[string]bool{}
 			w := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)

@@ -14,8 +14,8 @@ func setupConfigure(t *testing.T, env string) (string, *Registry, Definition) {
 	writeFile(t, filepath.Join(home, ".rk.yaml"), `default: acme
 tenants:
   - name: acme
-    projects: ~/projects
-    sbx: ~/sbx-projects
+    workspaces: ~/projects
+    definitions: ~/sbx-projects
     extraMounts: [~/.config/shared-tool]
 remoteKits:
   - name: playwright

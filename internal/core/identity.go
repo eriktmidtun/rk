@@ -51,7 +51,7 @@ func NameClashes(reg *Registry, home string) []string {
 		local[id.Name] = true
 	}
 	for _, r := range reg.Tenants {
-		for _, k := range AvailableKits(r, home) {
+		for _, k := range AvailableKits(reg, r, home) {
 			local[k.Name] = true
 		}
 	}

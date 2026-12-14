@@ -6,7 +6,8 @@ Both apply when a sandbox is created, so run `rk recreate` after changing them.
 
 ## Where rk finds kits
 
-- `~/.sbx/kits/<kit>/`: shared by every tenant, shown as `(shared)` in the wizard.
+- `~/.sbx/kits/<kit>/`: shared by every tenant, shown as `(shared)` in the wizard. Set
+  `sharedKits` in `~/.rk.yaml` to use another folder.
 - `<definitions folder>/kits/<kit>/`: only for that tenant.
 - `remoteKits` in `~/.rk.yaml`: loaded by sbx from git or a registry, shown as `(remote)`.
 
@@ -18,7 +19,7 @@ A kit you add to `sbxenv.yaml` by hand is passed to sbx as it is, and rk doesn't
 
 ## The shared kits in this repository
 
-`rk setup` links each folder in `kits/` into `~/.sbx/kits`. The repository is the source of
+`rk setup` links each folder in `kits/` into the shared kits folder. The repository is the source of
 truth, so editing a kit there changes it for every sandbox at its next recreate.
 
 - **Replaced folders:** `rk setup` asks before replacing a kit folder that differs from the
@@ -33,6 +34,8 @@ truth, so editing a kit there changes it for every sandbox at its next recreate.
 | `hide-paths` | hides workspace files and folders listed in `SBX_HIDE_PATHS` |
 
 New definitions get `claude-home` by default, and web sandboxes also get `open-network`.
+`defaults.kits` in `~/.rk.yaml` changes this per kind, see
+[configuration.md](configuration.md#rkyaml).
 
 ### claude-history
 
@@ -89,8 +92,12 @@ Pin it with `?ref=`. `add-remote` checks the source in the same way as
 
 A template is a folder with a `Dockerfile`:
 
-- `~/.sbx/templates/<name>/`: shared, built as `rk/<name>:latest`.
+- `~/.sbx/templates/<name>/`: shared, built as `rk/<name>:latest`. Set `sharedTemplates` to
+  use another folder.
 - `<definitions folder>/templates/<name>/`: for one tenant, built as `rk/<name>-<tenant>:latest`.
+
+`defaults.template` in `~/.rk.yaml` sets another image name, such as
+`registry.example.com/{tenant}/{template}:dev`; see [configuration.md](configuration.md#patterns).
 
 ```sh
 rk template build java   # docker build, load the image into sbx, offer to recreate its users

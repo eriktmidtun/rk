@@ -4,8 +4,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -168,11 +170,11 @@ func pickCmd() *cobra.Command {
 				if root == nil {
 					return fmt.Errorf("not inside a tenant folder and no default set in ~/%s", core.RegistryFile)
 				}
-				name := core.DefaultName(core.KindWeb, *root)
-				if core.Find(a.defs, name) == nil {
-					return fmt.Errorf("no %s definition; run rk init %s", name, root.Tenant)
+				d := a.webSandbox(*root)
+				if d == nil {
+					return fmt.Errorf("%s has no web sandbox; create one with rk new --kind web", root.Tenant)
 				}
-				fmt.Println(name)
+				fmt.Println(d.Name)
 				return nil
 			}
 			d, err := a.pick(all)
@@ -184,7 +186,7 @@ func pickCmd() *cobra.Command {
 		},
 	}
 	c.Flags().BoolVar(&all, "all", false, "pick from every tenant")
-	c.Flags().BoolVar(&web, "web", false, "print the current tenant's claude-web sandbox without prompting")
+	c.Flags().BoolVar(&web, "web", false, "print the current tenant's web sandbox without prompting")
 	return c
 }
 
@@ -210,40 +212,6 @@ func whichCmd() *cobra.Command {
 			return nil
 		},
 	}
-}
-
-func tenantsCmd() *cobra.Command {
-	var asJSON bool
-	c := &cobra.Command{
-		Use:   "tenants",
-		Short: "List registered tenants and their folders",
-		Args:  cobra.NoArgs,
-		RunE: func(cmd *cobra.Command, args []string) error {
-			a, err := load()
-			if err != nil {
-				return err
-			}
-			if asJSON {
-				return printJSON(core.ListTenants(a.reg, a.home))
-			}
-			if len(a.reg.Tenants) == 0 {
-				fmt.Println("no tenants registered; run rk init <tenant>")
-				return nil
-			}
-			w := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
-			fmt.Fprintln(w, "TENANT\tPROJECTS\tSBX")
-			for _, r := range a.reg.Tenants {
-				name := r.Tenant
-				if r.Default {
-					name += " (default)"
-				}
-				fmt.Fprintf(w, "%s\t%s\t%s\n", name, existMark(r.Projects, r.ProjectsDir(a.home)), existMark(r.Sbx, r.SbxDir(a.home)))
-			}
-			return w.Flush()
-		},
-	}
-	c.Flags().BoolVar(&asJSON, "json", false, "print the tenants as JSON")
-	return c
 }
 
 func doctorVersion(report func(bool, string)) {
@@ -308,7 +276,7 @@ func doctorCmd() *cobra.Command {
 			report(a.reg.Default != "", "default tenant set (default: in ~/"+core.RegistryFile+")")
 			for _, r := range a.reg.Tenants {
 				report(core.ValidateRoot(a.reg, r, a.home) == nil, fmt.Sprintf("%s: folders do not overlap other tenants", r.Tenant))
-				for _, p := range []string{r.ProjectsDir(a.home), r.SbxDir(a.home)} {
+				for _, p := range []string{r.WorkspacesDir(a.home), r.DefinitionsDir(a.home)} {
 					_, err := os.Stat(p)
 					report(err == nil, fmt.Sprintf("%s: %s exists", r.Tenant, core.CollapseHome(p, a.home)))
 				}
@@ -321,10 +289,16 @@ func doctorCmd() *cobra.Command {
 				}
 			}
 			a.doctorRemotes(offline, report)
-			broken := core.BrokenKitLinks(core.SharedKitsDir(a.home))
-			report(len(broken) == 0, "no broken kit links in ~/.sbx/kits")
+			broken := core.BrokenKitLinks(a.reg.SharedKitsDir(a.home))
+			report(len(broken) == 0, "no broken kit links in "+core.CollapseHome(a.reg.SharedKitsDir(a.home), a.home))
 			for _, b := range broken {
 				fmt.Println("      " + b + " (run rk setup from the rk repository)")
+			}
+			if missing := a.missingDefaultKits(); len(a.reg.Defaults.Kits) > 0 {
+				report(len(missing) == 0, "every kit in defaults.kits exists")
+				for _, m := range missing {
+					fmt.Println("      " + m)
+				}
 			}
 			report(len(a.problems) == 0, fmt.Sprintf("%d valid definition(s)", len(a.defs)))
 			for _, p := range a.problems {
@@ -338,4 +312,23 @@ func doctorCmd() *cobra.Command {
 	}
 	c.Flags().BoolVar(&offline, "offline", false, "skip network checks of git kit sources")
 	return c
+}
+
+// missingDefaultKits are the defaults.kits names that no tenant can use.
+func (a *app) missingDefaultKits() []string {
+	known := map[string]bool{}
+	for _, r := range a.reg.Tenants {
+		for _, k := range core.AvailableKitsWithRemote(a.reg, r, a.home) {
+			known[k.Name] = true
+		}
+	}
+	var missing []string
+	for _, kind := range slices.Sorted(maps.Keys(a.reg.Defaults.Kits)) {
+		for _, n := range a.reg.Defaults.Kits[kind] {
+			if !known[n] {
+				missing = append(missing, fmt.Sprintf("defaults.kits.%s: no kit named %s", kind, n))
+			}
+		}
+	}
+	return missing
 }

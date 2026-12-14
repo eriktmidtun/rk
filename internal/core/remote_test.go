@@ -121,8 +121,8 @@ identitySecrets:
     refresh: 55m
 tenants:
   - name: acme
-    projects: ~/projects
-    sbx: ~/sbx-projects
+    workspaces: ~/projects
+    definitions: ~/sbx-projects
 `)
 	reg, err := LoadRegistry(home)
 	if err != nil {
@@ -234,11 +234,11 @@ func TestAvailableKitsWithRemote(t *testing.T) {
 	home := t.TempDir()
 	writeFile(t, filepath.Join(home, ".sbx/kits/claude-home/claude-home.yaml"), "kind: mixin\n")
 	reg := &Registry{RemoteKits: []RemoteKit{{Name: "aaa", Source: "acme/aaa"}}}
-	kits := AvailableKitsWithRemote(reg, Root{Tenant: "t", Sbx: "~/sbx"}, home)
+	kits := AvailableKitsWithRemote(reg, Root{Tenant: "t", Definitions: "~/sbx"}, home)
 	if len(kits) != 2 || !kits[0].Remote || kits[0].Label() != "aaa (remote)" || kits[0].Path != "acme/aaa" {
 		t.Fatalf("%+v", kits)
 	}
-	if d := DefaultKits(KindWeb, kits); len(d) != 1 {
+	if d := DefaultKits(reg.DefaultKitNames(KindWeb), kits); len(d) != 1 {
 		t.Errorf("remote kits are never preselected: %v", d)
 	}
 }

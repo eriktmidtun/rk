@@ -83,24 +83,20 @@ func WriteDefinition(s Spec, home string) error {
 	return err
 }
 
-func DefaultName(kind Kind, root Root) string {
-	base := "claude-projects"
-	if kind == KindWeb {
-		base = "claude-web"
+// DefaultSpec is a new sandbox of kind for root, named by the tenant's name pattern. A workspace
+// sandbox mounts the whole workspaces folder until a workspace is chosen.
+func DefaultSpec(reg *Registry, kind Kind, root Root, home string) Spec {
+	s := Spec{Agent: DefaultAgent}
+	if kind == KindWorkspace {
+		s.Workspace = root.WorkspacesDir(home)
 	}
-	if root.Default {
-		return base
-	}
-	return base + "-" + root.Tenant
+	s.SetName(reg.SandboxName(root, s.Agent, kind, s.Workspace), root, home)
+	return s
 }
 
-func DefaultSpec(kind Kind, root Root, home string) Spec {
-	name := DefaultName(kind, root)
-	s := Spec{Name: name, Agent: "claude", Dir: filepath.Join(root.SbxDir(home), name)}
-	if kind == KindWorkspace {
-		s.Workspace = root.ProjectsDir(home)
-	}
-	return s
+func (s *Spec) SetName(name string, root Root, home string) {
+	s.Name = name
+	s.Dir = filepath.Join(root.DefinitionsDir(home), name)
 }
 
 type Kit struct {
@@ -120,9 +116,6 @@ func (k Kit) Label() string {
 	}
 	return k.Name
 }
-
-func SharedKitsDir(home string) string      { return filepath.Join(home, ".sbx", "kits") }
-func SharedTemplatesDir(home string) string { return filepath.Join(home, ".sbx", "templates") }
 
 func listKits(dir string, shared bool) []Kit {
 	entries, err := os.ReadDir(dir)
@@ -148,13 +141,13 @@ func isKit(dir string) bool {
 	return false
 }
 
-func AvailableKits(root Root, home string) []Kit {
-	kits := append(listKits(SharedKitsDir(home), true), listKits(filepath.Join(root.SbxDir(home), "kits"), false)...)
+func AvailableKits(reg *Registry, root Root, home string) []Kit {
+	kits := append(listKits(reg.SharedKitsDir(home), true), listKits(filepath.Join(root.DefinitionsDir(home), "kits"), false)...)
 	return sortKits(kits)
 }
 
 func AvailableKitsWithRemote(reg *Registry, root Root, home string) []Kit {
-	kits := AvailableKits(root, home)
+	kits := AvailableKits(reg, root, home)
 	for _, r := range reg.RemoteKits {
 		kits = append(kits, Kit{Name: r.Name, Path: r.Source, Remote: true})
 	}
@@ -166,15 +159,16 @@ func sortKits(kits []Kit) []Kit {
 	return kits
 }
 
-func DefaultKits(kind Kind, available []Kit) []string {
-	want := map[string]bool{"claude-home": true}
-	if kind == KindWeb {
-		want["open-network"] = true
-	}
+// DefaultKits are the paths or sources of the available kits named in names, in the order given.
+// Names that are not available are skipped; rk doctor reports them.
+func DefaultKits(names []string, available []Kit) []string {
 	var out []string
-	for _, k := range available {
-		if k.Shared && want[k.Name] {
-			out = append(out, k.Path)
+	for _, n := range names {
+		for _, k := range available {
+			if k.Name == n {
+				out = append(out, k.Path)
+				break
+			}
 		}
 	}
 	return out

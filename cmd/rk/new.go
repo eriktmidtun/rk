@@ -80,7 +80,7 @@ func (a *app) newWizard(o newOpts, given func(string) bool) error {
 	}
 	if prompt("kind") {
 		if err := ask(huh.NewSelect[core.Kind]().Title("Kind").Options(
-			huh.NewOption("workspace: mounts a projects folder", core.KindWorkspace),
+			huh.NewOption("workspace: mounts a folder from the workspaces folder", core.KindWorkspace),
 			huh.NewOption("web: no workspace, open network", core.KindWeb),
 		).Value(&kind)); err != nil {
 			return err
@@ -91,7 +91,7 @@ func (a *app) newWizard(o newOpts, given func(string) bool) error {
 	}
 	done("Kind", string(kind))
 
-	spec := core.DefaultSpec(kind, *root, a.home)
+	spec := core.DefaultSpec(a.reg, kind, *root, a.home)
 	spec.Agent = agent
 	spec.Cmd = a.reg.Cmd
 
@@ -102,30 +102,33 @@ func (a *app) newWizard(o newOpts, given func(string) bool) error {
 		}
 		spec.Workspace = ws
 		done("Workspace", core.CollapseHome(ws, a.home))
-		spec.Name = core.SuggestName(*root, ws, a.home)
 	}
 
+	existing, err := sbx.SandboxNames()
+	if err != nil {
+		fmt.Println(warnStyle.Render("could not check sbx for an existing sandbox with the same name: " + err.Error()))
+	}
+	defined := func(n string) bool {
+		return core.Find(a.defs, n) != nil || core.DefinitionExists(filepath.Join(root.DefinitionsDir(a.home), n))
+	}
+	spec.Name = core.FreeName(a.reg.SandboxName(*root, agent, kind, spec.Workspace), func(n string) bool { return defined(n) || existing[n] })
 	if o.name != "" {
 		spec.Name = o.name
 	}
 	validName := func(n string) error {
-		if err := core.ValidateName(n, *root); err != nil {
+		if err := core.ValidateName(n); err != nil {
 			return err
 		}
-		if core.Find(a.defs, n) != nil || core.DefinitionExists(filepath.Join(root.SbxDir(a.home), n)) {
+		if defined(n) {
 			return fmt.Errorf("%s already exists", n)
 		}
 		return nil
-	}
-	existing, err := sbx.SandboxNames()
-	if err != nil {
-		fmt.Println(warnStyle.Render("could not check sbx for an existing sandbox with the same name: " + err.Error()))
 	}
 	clash := func(n string) string {
 		var msgs []string
 		if d := core.Find(a.defs, n); d != nil {
 			msgs = append(msgs, "✗ a definition named "+n+" already exists in "+core.CollapseHome(d.Dir, a.home))
-		} else if dir := filepath.Join(root.SbxDir(a.home), n); core.DefinitionExists(dir) {
+		} else if dir := filepath.Join(root.DefinitionsDir(a.home), n); core.DefinitionExists(dir) {
 			msgs = append(msgs, "✗ "+core.CollapseHome(dir, a.home)+" already exists")
 		}
 		if existing[n] {
@@ -147,7 +150,7 @@ func (a *app) newWizard(o newOpts, given func(string) bool) error {
 	if err := validName(spec.Name); err != nil {
 		return err
 	}
-	spec.Dir = filepath.Join(root.SbxDir(a.home), spec.Name)
+	spec.Dir = filepath.Join(root.DefinitionsDir(a.home), spec.Name)
 	done("Name", spec.Name)
 	if w := clash(spec.Name); w != "" {
 		fmt.Println("  " + w)
@@ -155,7 +158,7 @@ func (a *app) newWizard(o newOpts, given func(string) bool) error {
 
 	allKits := core.AvailableKitsWithRemote(a.reg, *root, a.home)
 	available := core.ForAgent(allKits, agent)
-	spec.Kits, err = resolveKits(o.kits, available, kind)
+	spec.Kits, err = resolveKits(o.kits, available, a.reg.DefaultKitNames(kind))
 	for _, k := range allKits {
 		if err != nil && slices.Contains(o.kits, k.Name) && !slices.ContainsFunc(available, func(x core.Kit) bool { return x.Name == k.Name }) {
 			err = fmt.Errorf("kit %s requires %s, not %s", k.Name, strings.Join(core.RequiredAgents(k.Requires), ", "), agent)
@@ -185,7 +188,7 @@ func (a *app) newWizard(o newOpts, given func(string) bool) error {
 		done("Account", "log in inside the sandbox")
 	}
 
-	templates := core.AvailableTemplates(root, a.home)
+	templates := core.AvailableTemplates(a.reg, root, a.home)
 	if o.template != "" && o.template != "none" {
 		t := core.FindTemplate(templates, o.template)
 		if t == nil {
@@ -266,14 +269,14 @@ func chooseTemplate(templates []core.Template, current string, interactive bool)
 const otherPath = "\x00other"
 
 func (a *app) chooseWorkspace(root core.Root, given, current string, interactive bool) (string, error) {
-	projects := root.ProjectsDir(a.home)
+	workspaces := root.WorkspacesDir(a.home)
 	validate := func(p string) error {
 		abs := core.ExpandHome(strings.TrimSpace(p), a.home)
 		if !filepath.IsAbs(abs) {
-			abs = filepath.Join(projects, abs)
+			abs = filepath.Join(workspaces, abs)
 		}
-		if !core.IsWithin(abs, projects) {
-			return fmt.Errorf("must be inside %s", root.Projects)
+		if !core.IsWithin(abs, workspaces) {
+			return fmt.Errorf("must be inside %s", root.Workspaces)
 		}
 		if st, err := os.Stat(abs); err != nil || !st.IsDir() {
 			return fmt.Errorf("%s is not a folder", core.CollapseHome(abs, a.home))
@@ -283,7 +286,7 @@ func (a *app) chooseWorkspace(root core.Root, given, current string, interactive
 	resolve := func(p string) string {
 		abs := core.ExpandHome(strings.TrimSpace(p), a.home)
 		if !filepath.IsAbs(abs) {
-			abs = filepath.Join(projects, abs)
+			abs = filepath.Join(workspaces, abs)
 		}
 		return filepath.Clean(abs)
 	}
@@ -301,7 +304,7 @@ func (a *app) chooseWorkspace(root core.Root, given, current string, interactive
 		if current != "" {
 			return current, nil
 		}
-		return projects, nil
+		return workspaces, nil
 	}
 
 	choice := current
@@ -314,7 +317,7 @@ func (a *app) chooseWorkspace(root core.Root, given, current string, interactive
 		label := filepath.Base(c.Path)
 		switch {
 		case c.All:
-			label = core.CollapseHome(c.Path, a.home) + "  (whole projects folder)"
+			label = core.CollapseHome(c.Path, a.home) + "  (whole workspaces folder)"
 		case c.Git:
 			label += "  git"
 		}
@@ -334,10 +337,10 @@ func (a *app) chooseWorkspace(root core.Root, given, current string, interactive
 		return choice, nil
 	}
 
-	path := core.CollapseHome(projects, a.home) + "/"
+	path := core.CollapseHome(workspaces, a.home) + "/"
 	if err := ask(huh.NewInput().
 		Title("Workspace path").
-		Description("Inside " + root.Projects + "; relative paths start there.").
+		Description("Inside " + root.Workspaces + "; relative paths start there.").
 		Value(&path).
 		Validate(validate)); err != nil {
 		return "", err
@@ -433,7 +436,7 @@ func completeAgents(cmd *cobra.Command, args []string, toComplete string) ([]str
 
 func (a *app) chooseRoot(tenant string, interactive bool) (*core.Root, error) {
 	if len(a.reg.Tenants) == 0 {
-		return nil, errors.New("no tenants registered; run rk init <tenant> first")
+		return nil, errors.New("no tenants registered; add one with rk tenants new")
 	}
 	if tenant == "" {
 		if r := a.cwdRoot(); r != nil {
@@ -466,9 +469,9 @@ func (a *app) chooseRoot(tenant string, interactive bool) (*core.Root, error) {
 	return r, nil
 }
 
-func resolveKits(names []string, available []core.Kit, kind core.Kind) ([]string, error) {
+func resolveKits(names []string, available []core.Kit, defaults []string) ([]string, error) {
 	if len(names) == 0 {
-		return core.DefaultKits(kind, available), nil
+		return core.DefaultKits(defaults, available), nil
 	}
 	var out []string
 	for _, n := range names {

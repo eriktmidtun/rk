@@ -1,41 +1,54 @@
 # Configuration
 
 rk reads one file, `~/.rk.yaml`, plus the definitions in each tenant's definitions folder.
-`rk init`, `rk identity` and `rk kit` write the file for you. This page lists every key.
+`rk tenants new`, `rk identity` and `rk kit` write the file for you. This page lists every key.
 
 ## Folder layout
 
 ```
 ~/.rk.yaml                     registry: tenants, accounts, remote kits
-~/projects-<tenant>/           projects folder: sandboxes may mount folders in here
-~/sbx-projects-<tenant>/       definitions folder: a git repo, never mounted
+~/code/                        a workspaces folder: sandboxes may mount folders in here
+~/sandboxes/<tenant>/          a definitions folder: a git repo, never mounted
   <sandbox>/sbxenv.yaml        one sbx definition per sandbox
   kits/<kit>/                  kits only this tenant's sandboxes can use
   templates/<name>/Dockerfile  image templates for this tenant
-~/.sbx/kits/                   kits shared by every tenant (rk setup links the repo's kits here)
-~/.sbx/templates/<name>/       templates shared by every tenant
+~/.sbx/kits/                   kits shared by every tenant (sharedKits; rk setup links the repo's kits here)
+~/.sbx/templates/<name>/       templates shared by every tenant (sharedTemplates)
 ~/.sbx/identities/<name>/      accounts, see accounts.md
 ~/.local/state/rk/usage.json   when each sandbox was last used, to sort the picker
 ```
 
-The folders can be anywhere: `rk init --projects <dir> --sbx <dir>` sets them, or edit
-`~/.rk.yaml`. The defaults are `~/projects-<tenant>` and `~/sbx-projects-<tenant>`, or
-`~/projects` and `~/sbx-projects` for the first tenant.
+The folders can be anywhere. `rk tenants new` asks for them, `--workspaces` and
+`--definitions` set them, or you edit `~/.rk.yaml`. A tenant's definitions folder defaults
+to `~/sandboxes/<tenant>`; the workspaces folder has no default unless you set
+`defaults.workspaces`.
 
 ## `~/.rk.yaml`
 
 ```yaml
 default: acme                  # tenant used outside every tenant's folders
 identityKits: ~/.sbx/identities  # where local accounts live (this is the default)
+sharedKits: ~/.sbx/kits        # kits shared by every tenant (this is the default)
+sharedTemplates: ~/.sbx/templates  # templates shared by every tenant (this is the default)
 cmd: [--permission-mode, auto] # optional: agent arguments, copied into every new definition's cmd
 
 tenants:
   - name: acme                 # letters, digits and '-'
-    projects: ~/projects       # mounted into sandboxes
-    sbx: ~/sbx-projects        # definitions folder
+    workspaces: ~/code         # sandboxes mount folders in here
+    definitions: ~/sandboxes/acme  # definitions folder
     identity: acme-max         # account preselected by rk new
     identities: [acme-max]     # accounts this tenant may use; omit to allow any
-    extraMounts: [~/.config/shared-tool]  # folders outside projects its sandboxes may also mount
+    extraMounts: [~/.config/shared-tool]  # folders outside workspaces its sandboxes may also mount
+    namePattern: "{tenant}-{folder}"      # optional: overrides defaults.name for this tenant
+
+defaults:                      # optional: what new tenants and sandboxes start with
+  workspaces: ~/work/{tenant}  # suggested workspaces folder (no built-in default)
+  definitions: ~/sandboxes/{tenant}     # definitions folder (this is the default)
+  name: "{agent}-{kind}-{tenant}"       # suggested sandbox name (this is the default)
+  kits:                        # kits preselected per kind (these are the defaults)
+    workspace: [claude-home]
+    web: [claude-home, open-network]
+  template: "rk/{template}-{tenant}:latest"  # image name for rk template build (this is the default)
 
 identitySecrets:               # default secret source per account, see accounts.md
   acme-max:
@@ -51,7 +64,31 @@ remoteIdentities:              # accounts kept in git or a registry, see account
     agent: claude
 ```
 
-Only `tenants` and each tenant's `name`, `projects` and `sbx` are required.
+Only `tenants` and each tenant's `name`, `workspaces` and `definitions` are required.
+
+### Patterns
+
+`defaults` and `namePattern` take these placeholders:
+
+| Placeholder | Becomes | Used in |
+| --- | --- | --- |
+| `{tenant}` | the tenant's name; empty for the default tenant's sandbox names and for shared templates | all |
+| `{agent}` | the agent, such as `claude` | `name` |
+| `{kind}` | `workspace` or `web` | `name` |
+| `{folder}` | the workspace folder's name, or `web` | `name` |
+| `{template}` | the template's folder name | `template` |
+
+A sandbox name is lowercased, characters other than letters, digits, `.`, `_` and `-` become
+`-`, and a `-` left by an empty placeholder is dropped. So for the default tenant
+`{agent}-{kind}-{tenant}` gives `claude-web`. When the name is taken, rk suggests `-2`, `-3`
+and so on. The pattern only suggests a name: you can type any other.
+
+A kit in `defaults.kits` that doesn't exist is skipped, and `rk doctor` reports it.
+
+### Upgrading from `projects:` and `sbx:`
+
+Older versions called the tenant keys `projects:` and `sbx:`. rk stops with an error until you
+rename them to `workspaces:` and `definitions:`. Sandbox names and definitions don't change.
 
 ## Definitions
 
@@ -62,9 +99,9 @@ A definition is a folder in a tenant's definitions folder, holding an sbx `sbxen
 schemaVersion: "1"
 name: claude-webshop
 agent: claude
-workspace: ../../projects/webshop
+workspace: ../../../code/webshop
 kits:
-    - ../../.sbx/kits/claude-home
+    - ../../../.sbx/kits/claude-home
 ```
 
 rk reads `name`, `agent`, `workspace`, `additionalWorkspaces`, `kits`, `sandboxOptions.template`
@@ -77,14 +114,13 @@ refs. rk requires an explicit `name`.
 rk checks every definition on each run. A definition that breaks a rule is skipped with a
 warning, so it can't be run. `rk doctor` lists them all.
 
-- Sandbox names are unique across tenants. Every tenant except the default must end its
-  names with `-<tenant>`.
-- `workspace` and `additionalWorkspaces` must be inside the tenant's projects folder or one
+- Sandbox names are unique across tenants, and use only letters, digits, `.`, `_` and `-`.
+- `workspace` and `additionalWorkspaces` must be inside the tenant's workspaces folder or one
   of its `extraMounts`.
 - An extra mount must be absolute or start with `~/`. It must not contain, or sit inside,
   the tenant's definitions folder, and must not overlap another tenant's folders or extra
   mounts.
-- Tenant folders must not overlap, and no definitions folder may sit inside a projects folder.
+- Tenant folders must not overlap, and no definitions folder may sit inside a workspaces folder.
 - A definition uses at most one account. The account must be one the tenant allows, and be
   for the definition's agent.
 

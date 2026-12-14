@@ -3,7 +3,7 @@
 Run Docker Sandboxes per client: each tenant's sandboxes, folders and accounts stay apart.
 
 `rk` is a thin wrapper around [Docker Sandboxes](https://docs.docker.com/ai/sandboxes/)' `sbx env`. You
-group your work into **tenants**, such as one per client. Each tenant has a projects folder,
+group your work into **tenants**, such as one per client. Each tenant has a workspaces folder,
 which sandboxes may mount, and a definitions folder holding one plain `sbxenv.yaml` per sandbox.
 `rk` finds, creates and runs those definitions from any folder. It refuses any definition that
 would mount another tenant's files or use an account the tenant isn't allowed to use. The
@@ -19,9 +19,9 @@ The name: in a zen sand garden, the rake keeps the patterns apart.
 ## How it works
 
 ```
-~/.rk.yaml                     tenants: name, projects folder, definitions folder
-~/projects-<tenant>/           your code; sandboxes mount folders in here
-~/sbx-projects-<tenant>/       a git repo of definitions, never mounted
+~/.rk.yaml                     tenants: name, workspaces folder, definitions folder
+~/code/                        a workspaces folder: your code; sandboxes mount folders in here
+~/sandboxes/<tenant>/          a definitions folder: a git repo of definitions, never mounted
   <sandbox>/sbxenv.yaml        one sbx definition per sandbox
   kits/  templates/            kits and image templates for this tenant only
 ~/.sbx/kits/                   kits shared by every tenant
@@ -30,8 +30,11 @@ The name: in a zen sand garden, the rake keeps the patterns apart.
 - **Which tenant:** rk works out the tenant from the folder you're in, so `rk` on its own lists
   that tenant's sandboxes. Outside every tenant's folders it lists all of them, and `rk new`
   uses the `default` tenant.
-- **Names:** the default tenant's sandbox names need no suffix. Every other tenant's names end
-  in `-<tenant>`, such as `claude-web-globex`, so names never clash.
+- **Names:** rk suggests `<agent>-<kind>-<tenant>`, such as `claude-web-globex`, and the
+  default tenant's names leave the tenant out. You can change each name, or the pattern in
+  `~/.rk.yaml`. Names only have to be unique.
+- **Folders:** you choose each tenant's workspaces folder. Its definitions go in
+  `~/sandboxes/<tenant>` unless you choose another folder or set another default.
 
 ## Install
 
@@ -63,35 +66,39 @@ ok   sbx 0.53.0 is a version rk is tested with
 
 ## Quick start
 
-Register a tenant. `rk init` creates its folders and two starter definitions: one that mounts
-the whole projects folder, and one with no workspace and an open network for web research.
-The first tenant becomes the default, and uses `~/projects`:
+Register a tenant. `rk tenants new` asks for its workspaces folder, offering the folders in
+your home folder (type `/` to filter), and for its definitions folder. It then writes two
+starter definitions: one that mounts the whole workspaces folder, and one with no workspace
+and an open network for web research. The first tenant becomes the default. With the
+answers given as flags:
 
 ```console
-$ rk init acme --yes
+$ rk tenants new acme --yes --workspaces ~/code
 ✓ Tenant      acme
-✓ Projects    ~/projects
-✓ Sandboxes   ~/sbx-projects
-initialised git repo in ~/sbx-projects
+✓ Workspaces  ~/code
+✓ Definitions ~/sandboxes/acme
+✓ Default     yes
+initialised git repo in ~/sandboxes/acme
 registered acme in ~/.rk.yaml
-created ~/sbx-projects/claude-projects
-created ~/sbx-projects/claude-web
+created ~/sandboxes/acme/claude-workspace
+created ~/sandboxes/acme/claude-web
 ```
 
 Add a sandbox for one repository. Without `--yes`, `rk new` asks each question with the
-default already filled in:
+default already filled in. The suggested name here is `claude-workspace-2`; `--name` picks
+another:
 
 ```console
-$ rk new --yes --path webshop
+$ rk new --yes --path webshop --name claude-webshop
 ✓ Agent       claude
 ✓ Tenant      acme
 ✓ Kind        workspace
-✓ Workspace   ~/projects/webshop
+✓ Workspace   ~/code/webshop
 ✓ Name        claude-webshop
 ✓ Kits        claude-home
 ✓ Account     log in inside the sandbox
 ✓ Template    none
-created ~/sbx-projects/claude-webshop, start it with: rk run claude-webshop
+created ~/sandboxes/acme/claude-webshop, start it with: rk run claude-webshop
 ```
 
 Run it. `rk run` creates the sandbox the first time and attaches to it:
@@ -123,21 +130,23 @@ and `rk exec` pass to their `sbx env` counterparts in the same way.
 ### Add a second tenant
 
 ```console
-$ rk init globex --yes
+$ rk tenants new globex --yes --workspaces ~/work/globex
 ✓ Tenant      globex
-✓ Projects    ~/projects-globex
-✓ Sandboxes   ~/sbx-projects-globex
+✓ Workspaces  ~/work/globex
+✓ Definitions ~/sandboxes/globex
+✓ Default     no
 ...
 $ rk ls
-NAME                    TENANT  WORKSPACE           ACCOUNT  TEMPLATE
-claude-projects         acme    ~/projects          none     -
-claude-web              acme    -                   none     -
-claude-webshop          acme    ~/projects/webshop  none     -
-claude-projects-globex  globex  ~/projects-globex   none     -
-claude-web-globex       globex  -                   none     -
+NAME                     TENANT  WORKSPACE       ACCOUNT  TEMPLATE
+claude-web               acme    -               none     -
+claude-webshop           acme    ~/code/webshop  none     -
+claude-workspace         acme    ~/code          none     -
+claude-web-globex        globex  -               none     -
+claude-workspace-globex  globex  ~/work/globex   none     -
 ```
 
-Use `--projects` and `--sbx` to put a tenant's folders somewhere else, or edit `~/.rk.yaml`.
+`--definitions` puts the definitions folder somewhere else. `rk tenants ls` lists the tenants
+and their folders.
 
 ### Change a sandbox
 
@@ -175,20 +184,24 @@ Run `rk --help`, or `rk <command> --help`. Every command is listed in
 
 ## Configuration
 
-`~/.rk.yaml` lists the tenants. `rk init` writes it, and you can edit it by hand:
+`~/.rk.yaml` lists the tenants. `rk tenants new` writes it, and you can edit it by hand:
 
 ```yaml
 default: acme
 tenants:
   - name: acme
-    projects: ~/projects
-    sbx: ~/sbx-projects
+    workspaces: ~/code
+    definitions: ~/sandboxes/acme
     identity: acme-max          # account preselected in rk new
     identities: [acme-max]      # accounts this tenant may use; omit for any
   - name: globex
-    projects: ~/work/globex/code
-    sbx: ~/work/globex/sandboxes
-    extraMounts: [~/.config/shared-tool]   # folders outside projects its sandboxes may mount
+    workspaces: ~/work/globex
+    definitions: ~/sandboxes/globex
+    extraMounts: [~/.config/shared-tool]   # folders outside workspaces its sandboxes may mount
+    namePattern: "{agent}-{folder}-{tenant}"   # names for this tenant's new sandboxes
+defaults:                       # optional: what rk tenants new and rk new suggest
+  workspaces: ~/work/{tenant}
+  name: "{agent}-{kind}-{tenant}"
 ```
 
 Every key, and the rules rk checks, are in [docs/configuration.md](docs/configuration.md).

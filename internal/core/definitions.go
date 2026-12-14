@@ -64,12 +64,9 @@ func workspacePath(n yaml.Node) (string, error) {
 
 var nameRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
 
-func ValidateName(name string, root Root) error {
+func ValidateName(name string) error {
 	if !nameRe.MatchString(name) {
 		return fmt.Errorf("%q is not a valid sandbox name (letters, digits, '.', '_', '-')", name)
-	}
-	if !root.Default && !strings.HasSuffix(name, "-"+root.Tenant) {
-		return fmt.Errorf("%q must end with -%s so it cannot collide with another tenant's sandbox", name, root.Tenant)
 	}
 	return nil
 }
@@ -78,7 +75,7 @@ func Scan(reg *Registry, home string) ([]Definition, []error) {
 	var defs []Definition
 	var problems []error
 	for _, root := range reg.Tenants {
-		sbxDir := root.SbxDir(home)
+		sbxDir := root.DefinitionsDir(home)
 		entries, err := os.ReadDir(sbxDir)
 		if errors.Is(err, os.ErrNotExist) {
 			continue
@@ -164,7 +161,7 @@ func parseDefinition(data []byte, dir string, root Root, reg *Registry, home str
 	if f.Name == "" {
 		return Definition{}, fmt.Errorf("%s: no name set; rk requires an explicit name", path)
 	}
-	if err := ValidateName(f.Name, root); err != nil {
+	if err := ValidateName(f.Name); err != nil {
 		return Definition{}, fmt.Errorf("%s: %w", path, err)
 	}
 	ws, err := workspacePath(f.Workspace)
@@ -190,10 +187,10 @@ func parseDefinition(data []byte, dir string, root Root, reg *Registry, home str
 	for _, m := range mounts {
 		allowed := slices.ContainsFunc(root.MountDirs(home), func(d string) bool { return IsWithin(m, d) })
 		if !allowed && len(root.ExtraMounts) == 0 {
-			return Definition{}, fmt.Errorf("%s: mount %s is outside %s's projects folder %s", path, m, root.Tenant, root.ProjectsDir(home))
+			return Definition{}, fmt.Errorf("%s: mount %s is outside %s's workspaces folder %s", path, m, root.Tenant, root.WorkspacesDir(home))
 		}
 		if !allowed {
-			return Definition{}, fmt.Errorf("%s: mount %s is outside %s's projects folder %s and its extraMounts", path, m, root.Tenant, root.ProjectsDir(home))
+			return Definition{}, fmt.Errorf("%s: mount %s is outside %s's workspaces folder %s and its extraMounts", path, m, root.Tenant, root.WorkspacesDir(home))
 		}
 	}
 	var kits []string
@@ -267,7 +264,7 @@ func DeleteDefinition(d Definition, reg *Registry, home string) error {
 	if root == nil {
 		return fmt.Errorf("tenant %q is not registered", d.Tenant)
 	}
-	parent := root.SbxDir(home)
+	parent := root.DefinitionsDir(home)
 	if filepath.Dir(filepath.Clean(d.Dir)) != parent {
 		return fmt.Errorf("%s is not a definition folder directly inside %s", d.Dir, parent)
 	}

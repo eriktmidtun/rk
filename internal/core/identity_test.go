@@ -12,8 +12,8 @@ func identityHome(t *testing.T) (string, *Registry) {
 		writeFile(t, filepath.Join(home, "ids", n, n+".yaml"), "kind: mixin\nrequires: [\"claude\"]\n")
 	}
 	reg := &Registry{Default: "acme", IdentityKits: "~/ids", Tenants: []Root{
-		{Tenant: "acme", Projects: "~/projects", Sbx: "~/sbx-projects", Default: true, Identity: "acme-sub", Identities: []string{"acme-sub", "initech"}},
-		{Tenant: "tenantb", Projects: "~/projects-tenantb", Sbx: "~/sbx-projects-tenantb"},
+		{Tenant: "acme", Workspaces: "~/projects", Definitions: "~/sbx-projects", Default: true, Identity: "acme-sub", Identities: []string{"acme-sub", "initech"}},
+		{Tenant: "tenantb", Workspaces: "~/projects-tenantb", Definitions: "~/sbx-projects-tenantb"},
 	}}
 	return home, reg
 }
@@ -70,8 +70,8 @@ func TestLoadRegistryWithIdentities(t *testing.T) {
 identityKits: ~/ids
 tenants:
   - name: acme
-    projects: ~/projects
-    sbx: ~/sbx-projects
+    workspaces: ~/projects
+    definitions: ~/sbx-projects
     identity: initech
     identities: [initech]
 `)
@@ -83,7 +83,7 @@ tenants:
 	if r.Identity != "initech" || len(r.Identities) != 1 || reg.IdentityKitsDir(home) != filepath.Join(home, "ids") {
 		t.Errorf("%+v %s", r, reg.IdentityKitsDir(home))
 	}
-	writeFile(t, filepath.Join(home, ".rk.yaml"), "tenants:\n  - {name: a, projects: ~/p, sbx: ~/s, identity: x, identities: [y]}\n")
+	writeFile(t, filepath.Join(home, ".rk.yaml"), "tenants:\n  - {name: a, workspaces: ~/p, definitions: ~/s, identity: x, identities: [y]}\n")
 	if _, err := LoadRegistry(home); err == nil {
 		t.Error("want error when the default identity is not in the allowed list")
 	}

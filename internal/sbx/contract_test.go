@@ -9,7 +9,7 @@ import (
 	"regexp"
 	"testing"
 
-	"rk/internal/core"
+	"github.com/eriktmidtun/rake/internal/core"
 )
 
 // TestContract runs rk's sbx calls against the real sbx. Run it after upgrading sbx:

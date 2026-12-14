@@ -11,8 +11,8 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/spf13/cobra"
 
-	"rk/internal/core"
-	"rk/internal/sbx"
+	"github.com/eriktmidtun/rake/internal/core"
+	"github.com/eriktmidtun/rake/internal/sbx"
 )
 
 func configureCmd() *cobra.Command {

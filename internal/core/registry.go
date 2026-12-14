@@ -65,8 +65,16 @@ type Defaults struct {
 	Template    string              `yaml:"template,omitempty"`
 }
 
+// ConfigVersion is the rk.yaml format this rk reads and writes. A file without version: is 1.
+// To change the format, raise it and add a migration for the old version to configMigrations.
+const ConfigVersion = 1
+
+// configMigrations[v] turns a version-v rk.yaml, decoded as plain YAML, into version v+1.
+var configMigrations = map[int]func(doc map[string]any) error{}
+
 type Registry struct {
 	path             string
+	Version          int                     `yaml:"version"`
 	Default          string                  `yaml:"default,omitempty"`
 	IdentityKits     string                  `yaml:"identityKits,omitempty"`
 	SharedKits       string                  `yaml:"sharedKits,omitempty"`
@@ -164,6 +172,10 @@ func LoadRegistryFrom(path string) (*Registry, error) {
 	if err != nil {
 		return nil, err
 	}
+	data, err = migrateConfig(data)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
 	var reg Registry
 	if err := yaml.Unmarshal(data, &reg); err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
@@ -195,6 +207,40 @@ func LoadRegistryFrom(path string) (*Registry, error) {
 	return &reg, nil
 }
 
+// migrateConfig brings an rk.yaml up to ConfigVersion. The file itself changes at the next save.
+func migrateConfig(data []byte) ([]byte, error) { return migrateTo(data, ConfigVersion) }
+
+func migrateTo(data []byte, target int) ([]byte, error) {
+	var head struct {
+		Version int `yaml:"version"`
+	}
+	if err := yaml.Unmarshal(data, &head); err != nil {
+		return nil, err
+	}
+	v := max(head.Version, 1)
+	if v > target {
+		return nil, fmt.Errorf("it is version %d, and this rk only knows up to version %d; upgrade rk (see rk version)", v, target)
+	}
+	if v == target {
+		return data, nil
+	}
+	var doc map[string]any
+	if err := yaml.Unmarshal(data, &doc); err != nil {
+		return nil, err
+	}
+	for ; v < target; v++ {
+		migrate, ok := configMigrations[v]
+		if !ok {
+			return nil, fmt.Errorf("rk can't migrate version %d", v)
+		}
+		if err := migrate(doc); err != nil {
+			return nil, fmt.Errorf("migrating from version %d: %w", v, err)
+		}
+	}
+	doc["version"] = target
+	return yaml.Marshal(doc)
+}
+
 // Path is the file the registry was read from, and is saved to.
 func (reg *Registry) Path() string { return reg.path }
 
@@ -203,6 +249,7 @@ func (reg *Registry) Save(home string) error {
 	if reg.path == "" {
 		reg.path = ConfigPath(home, "")
 	}
+	reg.Version = ConfigVersion
 	data, err := yaml.Marshal(reg)
 	if err != nil {
 		return err

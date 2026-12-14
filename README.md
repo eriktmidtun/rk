@@ -42,21 +42,18 @@ Split your work into **tenants**, such as a client, an employer or your own proj
 
 ## Install
 
-You need [sbx](https://docs.docker.com/ai/sandboxes/), Go 1.27 or later, and git. Docker is
-only needed for `rk template build`.
+You need [sbx](https://docs.docker.com/ai/sandboxes/) and git. Docker is only needed for
+`rk template build`. Install rk one of these ways, then run `rk setup` to install its shared
+kits into `~/.sbx/kits`:
 
-```sh
-git clone https://github.com/eriktmidtun/rake.git
-cd rake
-go install ./cmd/rk    # installs rk into $(go env GOPATH)/bin
-rk setup               # links the shared kits in kits/ into ~/.sbx/kits
-```
+| How | Command |
+| --- | --- |
+| Homebrew, on macOS or Linux | `brew install eriktmidtun/tap/rk` |
+| Go 1.27 or later | `go install github.com/eriktmidtun/rake/cmd/rk@latest` |
+| From a clone, with [mise](https://mise.jdx.dev) | `git clone https://github.com/eriktmidtun/rake.git && cd rake && mise install && mise run install` |
 
-With [mise](https://mise.jdx.dev), `mise install && mise run install` does the same and brings
-its own Go.
-
-Keep the clone: `rk setup` links the kits from it, so editing a kit there changes it for every
-sandbox. Then check your setup:
+Built from a clone, `rk setup` links the kits instead of copying them, so editing a kit in
+the clone changes it for every sandbox. Then check your setup:
 
 ```console
 $ rk doctor
@@ -68,8 +65,13 @@ ok   sbx 0.56.0 is a version rk is tested with
 ...
 ```
 
-`rk doctor` warns if your sbx version hasn't been tested with rk.
-[CONTRIBUTING.md](CONTRIBUTING.md#after-upgrading-sbx) explains how to test a new one.
+`rk doctor` warns if your sbx version hasn't been tested with rk, or a newer rk is out.
+
+### Upgrade
+
+`rk version` shows your version, the sbx versions it's tested with, and whether a newer rk is
+out, with the command that upgrades it. After upgrading, run `rk setup` to update the kits.
+rk only contacts GitHub when you run `rk version` or `rk doctor`, and `--offline` skips it.
 
 ## Quick start
 

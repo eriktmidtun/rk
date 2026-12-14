@@ -14,7 +14,7 @@ in your editor. This page lists every key.
   <sandbox>/sbxenv.yaml        one sbx definition per sandbox
   kits/<kit>/                  kits only this tenant's sandboxes can use
   templates/<name>/Dockerfile  image templates for this tenant
-~/.sbx/kits/                   kits shared by every tenant (sharedKits; rk setup links the repo's kits here)
+~/.sbx/kits/                   kits shared by every tenant (sharedKits; rk setup installs rk's kits here)
 ~/.sbx/templates/<name>/       templates shared by every tenant (sharedTemplates)
 ~/.sbx/identities/<name>/      accounts, see accounts.md
 ~/.local/state/rk/usage.json   when each sandbox was last used, to sort the picker
@@ -39,6 +39,7 @@ variables, so a scratch home never touches your real files.
 ## `rk.yaml`
 
 ```yaml
+version: 1                     # the file's format; rk writes it
 default: acme                  # tenant used outside every tenant's folders
 identityKits: ~/.sbx/identities  # where local accounts live (this is the default)
 sharedKits: ~/.sbx/kits        # kits shared by every tenant (this is the default)

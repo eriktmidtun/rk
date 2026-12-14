@@ -1,0 +1,49 @@
+# Opens an issue when sbx has a release newer than the newest version rk is tested with
+# (MaxTested in internal/sbx/version.go). The contract test needs a real sbx, so it runs on
+# a Mac by hand: see "After upgrading sbx" in CONTRIBUTING.md.
+name: New sbx release
+
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          latest=$(gh release view --repo docker/sbx-releases --json tagName --jq .tagName)
+          latest=${latest#v}
+          tested=$(sed -n 's/^[[:space:]]*MaxTested[[:space:]]*=[[:space:]]*"\(.*\)"/\1/p' internal/sbx/version.go)
+          echo "newest sbx: $latest, MaxTested: $tested"
+          newest=$(printf '%s\n%s\n' "$latest" "$tested" | sort -V | tail -n1)
+          if [ "$latest" = "$tested" ] || [ "$newest" != "$latest" ]; then
+            echo "nothing to do"
+            exit 0
+          fi
+          title="sbx $latest is out: run the contract test"
+          if gh issue list --state all --search "in:title \"$title\"" --json title --jq '.[].title' | grep -qxF "$title"; then
+            echo "already reported"
+            exit 0
+          fi
+          gh issue create --title "$title" --body "sbx $latest is newer than MaxTested ($tested) in internal/sbx/version.go.
+
+          On a Mac with sbx $latest installed:
+
+          \`\`\`sh
+          mise run test:contract
+          \`\`\`
+
+          - **If it passes:** set MaxTested to $latest, and release a patch version.
+          - **If it fails:** see \"After upgrading sbx\" in CONTRIBUTING.md.
+
+          https://github.com/docker/sbx-releases/releases/tag/v$latest"

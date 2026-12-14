@@ -17,13 +17,17 @@ form, `requires: {agent: claude}`. Remote kits are always offered, because rk ca
 
 A kit you add to `sbxenv.yaml` by hand is passed to sbx as it is, and rk doesn't check it.
 
-## The shared kits in this repository
+## The kits that come with rk
 
-`rk setup` links each folder in `kits/` into the shared kits folder. The repository is the source of
-truth, so editing a kit there changes it for every sandbox at its next recreate.
+`rk setup` installs the kits in this repository's `kits/` into the shared kits folder:
 
-- **Replaced folders:** `rk setup` asks before replacing a kit folder that differs from the
-  repository, or a link that points somewhere else.
+- **An installed rk** copies the kits built into it. Run `rk setup` again after an upgrade.
+- **Inside a clone of rk**, or with `--from <clone>/kits`, it links them instead. The clone is
+  then the source of truth, so editing a kit there changes it for every sandbox at its next
+  recreate.
+
+- **Replaced folders:** `rk setup` asks before replacing a kit folder that differs, such as
+  one you edited, or a link that points somewhere else.
 - **Broken links:** `rk doctor` reports them.
 
 | Kit | What it does |

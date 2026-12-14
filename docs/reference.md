@@ -74,7 +74,7 @@ To change a registered tenant, run `rk config`.
 
 | Command | What it does |
 | --- | --- |
-| `rk setup` | Link the repository's `kits/` into the shared kits folder, `~/.sbx/kits` unless `sharedKits` says otherwise. Run it from the repository, or pass `--from <repo>/kits`. |
+| `rk setup` | Install the kits that come with rk into the shared kits folder, `~/.sbx/kits` unless `sharedKits` says otherwise. Run it again after upgrading rk. Inside a clone of rk, or with `--from <clone>/kits`, it links them instead of copying. |
 | `rk kit add-remote <name> <source>` | Register a kit that sbx loads from git or a registry. |
 | `rk kit rm <name>` | Unregister a remote kit. |
 | `rk template build <name>` | Build `templates/<name>/Dockerfile`, load it into sbx, and offer to recreate the sandboxes that use it. |
@@ -86,7 +86,8 @@ See [kits.md](kits.md).
 
 | Command | What it does |
 | --- | --- |
-| `rk doctor` | Check tools, the sbx version, tenants, definitions, kits, accounts and secrets. `--offline` skips the network checks. |
+| `rk doctor` | Check tools, the sbx version, tenants, definitions, kits, accounts and secrets. `--offline` skips the network checks, including the one for a newer rk. |
+| `rk version` | Show rk's version and the sbx versions it's tested with, and ask GitHub whether a newer rk is out. `--offline` skips GitHub; `rk --version` only prints the version. |
 | `rk completion <shell>` | Print a completion script for bash, zsh, fish or powershell. |
 
 ## JSON output

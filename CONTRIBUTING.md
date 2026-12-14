@@ -4,7 +4,7 @@ Issues and pull requests are welcome.
 
 ## Build and test
 
-With [mise](https://mise.jdx.dev), `mise install` gets the Go version in `mise.toml`, and
+With [mise](https://mise.jdx.dev), `mise install` gets the Go and GoReleaser versions in `mise.toml`, and
 `mise tasks` lists the tasks:
 
 | Task | Does |
@@ -15,6 +15,7 @@ With [mise](https://mise.jdx.dev), `mise install` gets the Go version in `mise.t
 | `mise run fmt` | formats the Go code |
 | `mise run test:contract` | the [contract test](#after-upgrading-sbx) against your sbx |
 | `mise run demo` | records the README's GIF again |
+| `mise run release:check` | builds a release into `dist/` without publishing |
 
 Without mise:
 
@@ -33,7 +34,9 @@ scratch folder to try rk without touching your own setup.
 - `internal/core/`: the logic, with no sbx calls: the registry, definitions, the rules, kits,
   accounts and agents.
 - `internal/sbx/`: every call to the `sbx` CLI, and the parsing of its output.
-- `kits/`: the shared kits that `rk setup` links into `~/.sbx/kits`.
+- `kits/`: the shared kits, built into rk. `rk setup` copies them into `~/.sbx/kits`, or links
+  them when run inside a clone.
+- `internal/release/`: rk's version, and the check for a newer release.
 - `docs/`: the reference documentation linked from the README.
 
 ## After upgrading sbx
@@ -65,8 +68,38 @@ It changes almost nothing. It runs `sbx env rm` on a sandbox that doesn't exist,
 removes a throwaway global secret, `rk-contract-<pid>`. The `env plan` definitions are for
 sandboxes that don't exist, in a temporary folder.
 
-- **If it passes:** set `MaxTested` to the version it prints.
-- **If it fails:** start from the parser fixtures in `internal/sbx/sbx_test.go`.
+- **If it passes:** set `MaxTested` to the version it prints, and release a patch version.
+- **If it fails:** start from the parser fixtures in `internal/sbx/sbx_test.go`. Release the
+  fix as a patch, or as a minor version if rk needs a newer sbx: then raise `MinTested` too,
+  and say so in the release notes.
+
+A daily workflow (`.github/workflows/sbx-release.yml`) opens an issue when sbx has a release
+newer than `MaxTested`, so a new sbx doesn't go unnoticed.
+
+## Releasing
+
+Versions are [semantic](https://semver.org) git tags, `v0.MINOR.PATCH` until 1.0. Before 1.0, a
+minor version may change flags or `rk.yaml`; a patch only fixes things or widens the tested sbx
+range.
+
+```sh
+git tag v0.2.0 && git push origin v0.2.0
+```
+
+The tag starts `.github/workflows/release.yml`. It runs the tests, then GoReleaser
+(`.goreleaser.yaml`) builds rk for macOS and Linux, publishes the GitHub release with notes
+from the commits, and updates the cask in `eriktmidtun/homebrew-tap`. `mise run release:check`
+does all of it into `dist/` without publishing.
+
+The tap needs a fine-grained token with `contents: write` on `eriktmidtun/homebrew-tap`, stored
+in this repository as the secret `HOMEBREW_TAP_GITHUB_TOKEN`.
+
+### Changing the rk.yaml format
+
+`rk.yaml` has a `version:` key (`ConfigVersion` in `internal/core/registry.go`). To change the
+format, raise `ConfigVersion` and add a function to `configMigrations` that turns the old
+version into the new one. rk migrates a file when it reads it, and writes the new version at
+its next save. A file newer than rk is refused, so an old rk never overwrites a new file.
 
 ## Documentation
 

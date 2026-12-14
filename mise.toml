@@ -1,8 +1,9 @@
 # Tools and tasks for working on rk: https://mise.jdx.dev
-# `mise install` installs Go; `mise tasks` lists the tasks. sbx, git and Docker come from elsewhere.
+# `mise install` installs Go and GoReleaser; `mise tasks` lists the tasks. sbx, git and Docker come from elsewhere.
 
 [tools]
 go = "1.27"
+goreleaser = "2"
 
 [tasks.build]
 description = "Build rk into ./rk"
@@ -36,3 +37,8 @@ run = "go test ./internal/sbx -run Contract -v -count=1"
 [tasks.demo]
 description = "Record docs/demo/demo.gif again, in Docker"
 run = "docs/demo/record.sh"
+
+[tasks."release:check"]
+description = "Check .goreleaser.yaml and build a release into dist/ without publishing"
+env = { HOMEBREW_TAP_GITHUB_TOKEN = "unused" }
+run = ["goreleaser check", "goreleaser release --snapshot --clean --skip=publish"]

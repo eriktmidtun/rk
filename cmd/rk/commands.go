@@ -14,8 +14,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"rk/internal/core"
-	"rk/internal/sbx"
+	"github.com/eriktmidtun/rake/internal/core"
+	"github.com/eriktmidtun/rake/internal/sbx"
 )
 
 func envCmd(sub, short string) *cobra.Command {
@@ -225,8 +225,7 @@ func doctorVersion(report func(bool, string)) {
 		doctorNote("WARN", "sbx "+v+" is older than rk is tested with ("+sbx.TestedRange()+"); upgrade sbx")
 	default:
 		doctorNote("WARN", "sbx "+v+" is newer than rk is tested with ("+sbx.TestedRange()+")")
-		fmt.Println("      from the rk repository: RK_SBX_CONTRACT=1 go test ./internal/sbx -run Contract -v")
-		fmt.Println("      and if it passes, set MaxTested to " + v + " in internal/sbx/version.go")
+		fmt.Println("      a newer rk may be tested with it: rk version")
 	}
 }
 
@@ -263,6 +262,9 @@ func doctorCmd() *cobra.Command {
 			if sbx.Available() {
 				doctorVersion(report)
 			}
+			if !offline {
+				doctorRelease()
+			}
 			a, err := load()
 			if err != nil {
 				report(false, err.Error())
@@ -291,7 +293,7 @@ func doctorCmd() *cobra.Command {
 			broken := core.BrokenKitLinks(a.reg.SharedKitsDir(a.home))
 			report(len(broken) == 0, "no broken kit links in "+core.CollapseHome(a.reg.SharedKitsDir(a.home), a.home))
 			for _, b := range broken {
-				fmt.Println("      " + b + " (run rk setup from the rk repository)")
+				fmt.Println("      " + b + " (run rk setup)")
 			}
 			if missing := a.missingDefaultKits(); len(a.reg.Defaults.Kits) > 0 {
 				report(len(missing) == 0, "every kit in defaults.kits exists")
@@ -309,7 +311,7 @@ func doctorCmd() *cobra.Command {
 			return nil
 		},
 	}
-	c.Flags().BoolVar(&offline, "offline", false, "skip network checks of git kit sources")
+	c.Flags().BoolVar(&offline, "offline", false, "skip network checks: git kit sources and the newest rk release")
 	return c
 }
 

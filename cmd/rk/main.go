@@ -12,7 +12,8 @@ import (
 	"github.com/charmbracelet/huh"
 	"github.com/spf13/cobra"
 
-	"rk/internal/core"
+	"github.com/eriktmidtun/rake/internal/core"
+	"github.com/eriktmidtun/rake/internal/release"
 )
 
 type app struct {
@@ -203,6 +204,10 @@ func newRootCmd() *cobra.Command {
 			if len(args) > 0 && (args[0] == "-h" || args[0] == "--help") {
 				return cmd.Help()
 			}
+			if len(args) == 1 && (args[0] == "-v" || args[0] == "--version") {
+				fmt.Println("rk " + release.Current().String())
+				return nil
+			}
 			if err := suggestCommand(cmd, args); err != nil {
 				return err
 			}
@@ -218,7 +223,7 @@ func newRootCmd() *cobra.Command {
 		envCmd("create", "Create the sandbox without attaching"),
 		rmCmd(),
 		envCmd("exec", "Run a command in the sandbox: rk exec <name> -- <cmd>"),
-		editCmd(), configureCmd(), lsCmd(), pickCmd(), whichCmd(), newCmd(), tenantsCmd(), configCmd(), doctorCmd(), templateCmd(), recreateCmd(), setupCmd(), identityCmd(), kitCmd(), shellCmd(),
+		editCmd(), configureCmd(), lsCmd(), pickCmd(), whichCmd(), newCmd(), tenantsCmd(), configCmd(), versionCmd(), doctorCmd(), templateCmd(), recreateCmd(), setupCmd(), identityCmd(), kitCmd(), shellCmd(),
 	)
 	suggestSubcommands(root)
 	return root

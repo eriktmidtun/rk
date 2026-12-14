@@ -1,4 +1,4 @@
-module rk
+module github.com/eriktmidtun/rake
 
 go 1.27.3
 

@@ -1,0 +1,65 @@
+# Builds a release when a v* tag is pushed (.github/workflows/release.yml).
+# Try it locally without publishing: mise run release:check
+version: 2
+
+project_name: rk
+
+before:
+  hooks:
+    - go mod tidy -diff
+
+builds:
+  - main: ./cmd/rk
+    binary: rk
+    env: [CGO_ENABLED=0]
+    goos: [darwin, linux]
+    goarch: [amd64, arm64]
+    flags: [-trimpath]
+    ldflags:
+      - -s -w -X github.com/eriktmidtun/rake/internal/release.version={{ .Version }}
+    mod_timestamp: "{{ .CommitTimestamp }}"
+
+archives:
+  - formats: [tar.gz]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files: [LICENSE, README.md]
+
+checksum:
+  name_template: checksums.txt
+
+changelog:
+  sort: asc
+  filters:
+    exclude:
+      - "^Merge "
+
+release:
+  footer: |
+    Install or upgrade: `brew install eriktmidtun/tap/rk`, or `go install github.com/eriktmidtun/rake/cmd/rk@{{ .Tag }}`.
+    Then run `rk setup` to update the shared kits.
+
+homebrew_casks:
+  - name: rk
+    description: Docker Sandboxes, made easy, with your data kept apart
+    homepage: https://github.com/eriktmidtun/rake
+    license: MIT
+    repository:
+      owner: eriktmidtun
+      name: homebrew-tap
+      token: "{{ .Env.HOMEBREW_TAP_GITHUB_TOKEN }}"
+    commit_msg_template: "rk {{ .Tag }}"
+    generate_completions_from_executable:
+      args: [completion]
+      shells: [bash, zsh, fish]
+    caveats: |
+      rk drives Docker Sandboxes (sbx), which you install separately:
+        https://docs.docker.com/ai/sandboxes/
+      Then install rk's shared kits, and run it again after each upgrade:
+        rk setup
+    hooks:
+      post:
+        # rk is not signed with an Apple Developer ID, so let macOS run it without asking.
+        install_steps: |
+          if OS.mac?
+            system_command "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "#{staged_path}/rk"]
+          end

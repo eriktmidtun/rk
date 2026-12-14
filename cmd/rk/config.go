@@ -7,11 +7,12 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"rk/internal/core"
+	"github.com/eriktmidtun/rake/internal/core"
 )
 
 const configStub = `# rk's config. Every key: https://github.com/eriktmidtun/rake/blob/main/docs/configuration.md
 # rk tenants new adds tenants here.
+version: 1
 tenants: []
 `
 

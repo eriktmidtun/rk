@@ -61,3 +61,7 @@ sandboxes that don't exist, in a temporary folder.
 - When you add or rename a command, update `docs/reference.md`. A test checks that it lists
   every command.
 - Examples show real output: run them against a scratch `RK_HOME`.
+- The README's GIF is recorded from `docs/demo/demo.tape` with [VHS](https://github.com/charmbracelet/vhs).
+  After changing the wizards, record it again with `docs/demo/record.sh`. It only needs Docker:
+  it builds rk in a container and records it there, with a made-up home folder and a stand-in
+  `sbx` that never starts a sandbox, so nothing from your machine ends up in the GIF.

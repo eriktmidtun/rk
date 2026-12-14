@@ -1,0 +1,10 @@
+#!/bin/sh
+# Stand-in for sbx in the demo recording: answers the read-only calls rk makes while it
+# writes definitions. Anything else fails, so the demo never pretends to start a sandbox.
+case "$*" in
+  "ls --json") echo '[]' ;;
+  "secret ls --json") echo '{"secrets":[]}' ;;
+  "settings get kit.allowedSources") echo '[]' ;;
+  "--version") echo "sbx version v0.56.0" ;;
+  *) echo "the demo has no real sbx: sbx $*" >&2; exit 1 ;;
+esac

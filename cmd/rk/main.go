@@ -223,7 +223,7 @@ func newRootCmd() *cobra.Command {
 		envCmd("create", "Create the sandbox without attaching"),
 		rmCmd(),
 		envCmd("exec", "Run a command in the sandbox: rk exec <name> -- <cmd>"),
-		editCmd(), configureCmd(), lsCmd(), pickCmd(), whichCmd(), newCmd(), tenantsCmd(), configCmd(), versionCmd(), doctorCmd(), templateCmd(), recreateCmd(), setupCmd(), identityCmd(), kitCmd(), shellCmd(),
+		editCmd(), configureCmd(), lsCmd(), pickCmd(), whichCmd(), newCmd(), tenantsCmd(), configCmd(), networkCmd(), versionCmd(), doctorCmd(), templateCmd(), recreateCmd(), setupCmd(), identityCmd(), kitCmd(), shellCmd(),
 	)
 	suggestSubcommands(root)
 	return root

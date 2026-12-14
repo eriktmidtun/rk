@@ -82,6 +82,21 @@ To change a registered tenant, run `rk config`.
 
 See [kits.md](kits.md).
 
+## Network
+
+| Command | What it does |
+| --- | --- |
+| `rk network` | List the hosts sbx blocked for the tenant's sandboxes (or `--sandbox`'s), tick the ones to allow, and choose where: only the sandboxes you pick (when only one sandbox tried them, just that one; otherwise a list with the ones that tried them ticked), every sandbox of the tenant, or every tenant. |
+| `rk network allow <host>...` | Allow hosts for the tenant without the list. `--sandbox` allows them for one sandbox, `--global` for every tenant. Hosts take sbx's forms: `example.com`, `*.example.com`, `example.com:443`. |
+| `rk network ls` | List the hosts the tenant's sandboxes may reach beyond sbx's defaults: the tenant's network kit, the rules added for each sandbox, the hosts each sandbox's kits allowed when sbx created it (`**` means every host, as with open-network), and the global rules you added. `--sandbox` lists one sandbox. |
+| `rk network rm [<host>...]` | Without hosts, tick the allowed hosts to remove, each shown with where it applies. With hosts, remove them from the tenant's network kit, from one sandbox's rules with `--sandbox`, or from every tenant's with `--global`. A sandbox created with the kit keeps its hosts until `rk recreate`. Hosts from other kits go when you drop the kit and `rk recreate`. |
+
+A tenant's hosts are in `<definitions>/kits/network/network.yaml`, an sbx kit that rk adds to
+every definition of the tenant and preselects in `rk new`. rk also allows new hosts in the
+tenant's existing sandboxes with `sbx policy allow network --sandbox`, so they work without a
+recreate. sbx's own lookups, such as `_https._tcp.gateway.docker.internal`, are left out of the
+list, and so are hosts a rule has allowed since sbx blocked them.
+
 ## Other
 
 | Command | What it does |

@@ -13,6 +13,7 @@ in your editor. This page lists every key.
 ~/sandboxes/<tenant>/          a definitions folder: a git repo, never mounted
   <sandbox>/sbxenv.yaml        one sbx definition per sandbox
   kits/<kit>/                  kits only this tenant's sandboxes can use
+  kits/network/                the hosts rk network allowed for this tenant
   templates/<name>/Dockerfile  image templates for this tenant
 ~/.sbx/kits/                   kits shared by every tenant (sharedKits; rk setup installs rk's kits here)
 ~/.sbx/templates/<name>/       templates shared by every tenant (sharedTemplates)

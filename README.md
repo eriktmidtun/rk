@@ -183,6 +183,23 @@ rk identity create globex --ref "op://Vault/Globex Claude/credential"   # or rea
 `identities:` in `~/.config/rk/rk.yaml`. [docs/accounts.md](docs/accounts.md) covers secrets,
 accounts kept in git, and `rk identity test`.
 
+### Let a tenant reach more hosts
+
+sbx blocks every host it doesn't know. `rk network` lists what it blocked for the tenant you're
+in, newest first, and allows the hosts you tick:
+
+```sh
+rk network                          # tick blocked hosts, then choose who may reach them
+rk network allow registry.example.com '*.example.org'   # or by name
+rk network ls                       # what the tenant allows
+rk network rm                       # tick allowed hosts to remove
+```
+
+By default a host is allowed for every sandbox of the tenant. rk keeps the list in a `network`
+kit in the tenant's definitions folder, which every definition of the tenant uses, and allows
+the host in the tenant's existing sandboxes right away. You can instead allow it only for the
+sandboxes that tried it, or, after a warning, for every tenant.
+
 ### Remove a sandbox
 
 ```sh

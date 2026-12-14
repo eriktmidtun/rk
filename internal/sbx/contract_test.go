@@ -7,6 +7,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/eriktmidtun/rk/internal/core"
@@ -113,6 +115,9 @@ func TestContract(t *testing.T) {
 			{[]string{"kit", "inspect"}, nil},
 			{[]string{"template", "load"}, nil},
 			{[]string{"template", "rm"}, nil},
+			{[]string{"policy", "allow", "network"}, []string{"--sandbox"}},
+			{[]string{"policy", "rm", "network"}, []string{"--sandbox", "--resource", "--force"}},
+			{[]string{"policy", "log"}, []string{"--json", "--type", "--limit"}},
 		} {
 			out, err := exec.Command(Bin, append(c.args, "--help")...).CombinedOutput()
 			if err != nil {
@@ -124,6 +129,98 @@ func TestContract(t *testing.T) {
 					t.Errorf("sbx %v has no %s flag:\n%s", c.args, f, out)
 				}
 			}
+		}
+	})
+
+	t.Run("policy log", func(t *testing.T) {
+		reqs, err := Blocked()
+		if err != nil {
+			t.Fatal(err)
+		}
+		// rk network groups by host and offers to allow it for sandbox_id.
+		for _, r := range reqs {
+			if r.Sandbox == "" || r.Host == "" || r.LastSeen.IsZero() {
+				t.Errorf("blocked request without sandbox_id, host or last_seen: %+v", r)
+			}
+		}
+	})
+
+	// rk network reads these values of sbx policy ls --json; a renamed one would make it list
+	// nothing, or hide allowed hosts, without an error. See the constants in policy.go.
+	t.Run("policy ls values", func(t *testing.T) {
+		out, err := policyLs()
+		if err != nil {
+			t.Fatal(err)
+		}
+		all, err := parseAllRules(out)
+		if err != nil {
+			t.Fatal(err)
+		}
+		known := func(v string, values ...string) bool { return slices.Contains(values, v) }
+		for _, r := range all {
+			if r.ResourceType != "network" {
+				t.Errorf("--type network returned a %q rule: %+v", r.ResourceType, r)
+			}
+			if !known(r.Decision, DecisionAllow, DecisionDeny) {
+				t.Errorf("decision %q: %+v", r.Decision, r)
+			}
+			if r.AppliesTo != AppliesToAll && !strings.HasPrefix(r.AppliesTo, SandboxPrefix) {
+				t.Errorf("applies_to %q; rk expects %s or %s<name>: %+v", r.AppliesTo, AppliesToAll, SandboxPrefix, r)
+			}
+			if !known(r.Provenance.CreatedVia, ViaDefault, ViaAdded, ViaApproval, ViaProvisioned, "") {
+				t.Errorf("provenance.created_via %q: %+v", r.Provenance.CreatedVia, r)
+			}
+			if known(r.Provenance.CreatedVia, ViaAdded, ViaApproval) && r.Layer != LayerLocal {
+				t.Errorf("a rule someone added has layer %q, so rk network ls leaves it out: %+v", r.Layer, r)
+			}
+			if r.Provisioned() && r.Global() {
+				t.Errorf("a kit rule applies to every sandbox; rk expects one rule per sandbox: %+v", r)
+			}
+		}
+
+		rules, err := ParseRules(out)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// The status values aren't documented; sbx's defaults are always active, so none left
+		// after ParseRules' status filter means sbx renamed active or default.
+		if !slices.ContainsFunc(rules, func(r Rule) bool { return r.Allow() && r.Default() && r.Global() }) {
+			t.Errorf("no active global default allow rule; rk network ls warns and can't hide sbx's defaults. Statuses: %v",
+				statuses(all))
+		}
+	})
+
+	t.Run("policy ls has the kit rules of existing sandboxes", func(t *testing.T) {
+		names, err := SandboxNames()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(names) == 0 {
+			t.Skip("no sandboxes, so no kit rules to look for")
+		}
+		rules, err := NetworkRules()
+		if err != nil {
+			t.Fatal(err)
+		}
+		// Every agent comes from a kit with network hosts, so a sandbox normally has a kit rule.
+		withKit := 0
+		for n := range names {
+			if slices.ContainsFunc(rules, func(r Rule) bool { return r.Provisioned() && r.For(n) }) {
+				withKit++
+			}
+		}
+		if withKit == 0 {
+			t.Errorf("none of the %d sandboxes has a %s rule; rk network ls shows no hosts from kits", len(names), ViaProvisioned)
+		}
+	})
+
+	t.Run("kit inspect of the network kit rk writes", func(t *testing.T) {
+		dir := filepath.Join(t.TempDir(), core.NetworkKit)
+		if err := core.WriteNetworkKit(dir, "contract", []string{"example.com:443", "*.example.org"}); err != nil {
+			t.Fatal(err)
+		}
+		if err := InspectKit(dir); err != nil {
+			t.Error(err)
 		}
 	})
 
@@ -177,4 +274,12 @@ func TestContract(t *testing.T) {
 	if !t.Failed() && !Tested(v) {
 		t.Logf("sbx %s passed; set MaxTested to %q in internal/sbx/version.go (or MinTested, if it is older)", v, v)
 	}
+}
+
+func statuses(rules []Rule) []string {
+	var s []string
+	for _, r := range rules {
+		s = append(s, r.Status)
+	}
+	return slices.Compact(slices.Sorted(slices.Values(s)))
 }

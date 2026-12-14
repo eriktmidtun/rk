@@ -159,7 +159,7 @@ func (a *app) newWizard(o newOpts, given func(string) bool) error {
 
 	allKits := core.AvailableKitsWithRemote(a.reg, *root, a.home)
 	available := core.ForAgent(allKits, agent)
-	spec.Kits, err = resolveKits(o.kits, available, a.reg.DefaultKitNames(kind))
+	spec.Kits, err = resolveKits(o.kits, available, defaultKitNames(a.reg, kind))
 	for _, k := range allKits {
 		if err != nil && slices.Contains(o.kits, k.Name) && !slices.ContainsFunc(available, func(x core.Kit) bool { return x.Name == k.Name }) {
 			err = fmt.Errorf("kit %s requires %s, not %s", k.Name, strings.Join(core.RequiredAgents(k.Requires), ", "), agent)

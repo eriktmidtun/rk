@@ -230,7 +230,7 @@ func (a *app) writeStarters(root core.Root, kinds []core.Kind) error {
 	available := core.ForAgent(core.AvailableKitsWithRemote(a.reg, root, a.home), core.DefaultAgent)
 	for _, kind := range kinds {
 		spec := core.DefaultSpec(a.reg, kind, root, a.home)
-		spec.Kits = core.DefaultKits(a.reg.DefaultKitNames(kind), available)
+		spec.Kits = core.DefaultKits(defaultKitNames(a.reg, kind), available)
 		spec.Cmd = a.reg.Cmd
 		if id := core.FindIdentity(core.AllowedIdentities(root, core.ListIdentities(a.reg, a.home)), root.Identity); id != nil {
 			spec.Kits = append(spec.Kits, id.Kit())

@@ -60,7 +60,12 @@ It checks that:
 - rk still reads sbx's output: `ls`, `secret ls`, `kit.allowedSources`, and the "not found"
   message of `env rm`;
 - sbx accepts what rk writes: `sbx env plan` on a workspace and a web definition that rk
-  renders, and `sbx kit inspect` on every kit in `kits/`;
+  renders, and `sbx kit inspect` on every kit in `kits/` and on a network kit;
+- rk still reads `sbx policy log --json` and `sbx policy ls --json`, and sbx still uses the
+  values rk network relies on (the constants in `internal/sbx/policy.go`): `allow`/`deny`,
+  `all`/`sandbox:<name>`, the `created_via` kinds, active default rules, and a `provisioned`
+  rule for the kits of your existing sandboxes. A renamed value fails here, since rk network
+  would otherwise list less without an error;
 - the commands and flags rk passes on still exist, from their `--help`, such as `exec -i -t`
   and `secret rm -f`.
 

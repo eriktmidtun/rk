@@ -11,7 +11,14 @@ run = "go build -o rk ./cmd/rk"
 
 [tasks.install]
 description = "Install rk into $(go env GOPATH)/bin and link the shared kits"
-run = ["go install ./cmd/rk", "\"$(go env GOPATH)/bin/rk\" setup"]
+# Not $GOBIN: mise points it at the Go version's own folder, which is only on PATH where mise
+# activates Go, and goes away with that version.
+run = """
+bin="$(go env GOPATH)/bin"
+GOBIN="$bin" go install ./cmd/rk
+"$bin/rk" setup
+echo "installed $bin/rk"
+"""
 
 [tasks.fmt]
 description = "Format the Go code"

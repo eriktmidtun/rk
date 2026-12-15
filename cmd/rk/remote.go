@@ -62,10 +62,20 @@ type secretFlags struct {
 	ref, command, refresh string
 }
 
-func (f *secretFlags) register(c *cobra.Command) {
-	c.Flags().StringVar(&f.ref, "ref", "", "default secret reference, such as op://Vault/Item/credential")
-	c.Flags().StringVar(&f.command, "command", "", "default host command whose output is the secret, such as bw get password item")
-	c.Flags().StringVar(&f.refresh, "refresh", "", "how often sbx resolves the ref or command again: on-demand or a duration like 55m")
+// register adds the --secret-* flags, and their old names as deprecated aliases. legacyRef is
+// false where --ref means something else, such as the git ref of add-remote.
+func (f *secretFlags) register(c *cobra.Command, legacyRef bool) {
+	c.Flags().StringVar(&f.ref, "secret-ref", "", "default secret reference, such as op://Vault/Item/credential")
+	c.Flags().StringVar(&f.command, "secret-command", "", "default host command whose output is the secret, such as bw get password item")
+	c.Flags().StringVar(&f.refresh, "secret-refresh", "", "how often sbx resolves the secret's ref or command again: on-demand or a duration like 55m")
+	old := map[string]*string{"command": &f.command, "refresh": &f.refresh}
+	if legacyRef {
+		old["ref"] = &f.ref
+	}
+	for name, v := range old {
+		c.Flags().StringVar(v, name, "", "")
+		_ = c.Flags().MarkDeprecated(name, "use --secret-"+name)
+	}
 }
 
 const (
@@ -80,7 +90,7 @@ func chooseSecretSource(f secretFlags, allowGlobal, offerNew bool, title string)
 	s := core.SecretSource{Ref: f.ref, Command: f.command, Refresh: f.refresh}
 	switch {
 	case f.ref != "" && f.command != "":
-		return "", s, errors.New("pass --ref or --command, not both")
+		return "", s, errors.New("pass --secret-ref or --secret-command, not both")
 	case f.ref != "":
 		return secretRef, s, nil
 	case f.command != "":
@@ -129,17 +139,20 @@ func nonEmpty(s string) error {
 
 func addRemoteCmd(identity bool) *cobra.Command {
 	var org bool
-	var agent string
+	var agent, ref, dir string
 	var sf secretFlags
 	what, list := "a kit", "remoteKits"
 	if identity {
 		what, list = "an identity", "remoteIdentities"
 	}
 	c := &cobra.Command{
-		Use:   "add-remote <name> <source>",
+		Use:   "add-remote <name> <source> [--ref <ref>] [--dir <dir>]",
 		Short: "Register " + what + " that sbx loads from git or a registry",
-		Long: "Adds <name> to " + list + " in " + core.ConfigFile + " so rk new offers it. The source is a\n" +
-			"git+ssh://, git+https:// or registry reference and is passed to sbx as is; pin it with ?ref=.\n" +
+		Long: "Adds <name> to " + list + " in " + core.ConfigFile + " so rk new offers it.\n\n" +
+			"The source is a clone URL as GitHub's Clone button gives it (git@github.com:org/repo.git or\n" +
+			"https://github.com/org/repo.git), a git+ssh:// or git+https:// source, or a registry reference.\n" +
+			"rk stores a git source in sbx's form, git+ssh://git@github.com/org/repo.git#ref=v1&dir=kits/x:\n" +
+			"--ref pins a branch, tag or commit, and --dir picks the kit's folder in the repository.\n\n" +
 			"rk checks that git sources are reachable and asks before adding the source to sbx's\n" +
 			"kit.allowedSources.",
 		Args: cobra.ExactArgs(2),
@@ -148,7 +161,7 @@ func addRemoteCmd(identity bool) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			name, src := args[0], strings.TrimSpace(args[1])
+			name := args[0]
 			if err := core.ValidateIdentityName(name); err != nil {
 				return err
 			}
@@ -157,12 +170,12 @@ func addRemoteCmd(identity bool) *cobra.Command {
 					return err
 				}
 			}
-			if err := core.ValidRemoteSource(src); err != nil {
+			src, err := core.ParseSource(args[1], ref, dir)
+			if err != nil {
 				return err
 			}
-			if core.MissingSSHUser(src) {
-				src = core.WithSSHUser(src)
-				done("Source", src+" (ssh needs the git@ user)")
+			if src != strings.TrimSpace(args[1]) {
+				done("Source", src)
 			}
 			if a.reg.RemoteKit(name) != nil || a.reg.RemoteIdentity(name) != nil {
 				return fmt.Errorf("%s is already registered in %s", name, a.configName())
@@ -227,9 +240,11 @@ func addRemoteCmd(identity bool) *cobra.Command {
 			return nil
 		},
 	}
+	c.Flags().StringVar(&ref, "ref", "", "branch, tag or commit of a git source to pin")
+	c.Flags().StringVar(&dir, "dir", "", "the kit's folder in a git source's repository")
 	c.Flags().BoolVar(&org, "allow-org", false, "allowlist the whole owner (github.com/org/) instead of only this repository")
 	if identity {
-		sf.register(c)
+		sf.register(c, false)
 		c.Flags().StringVar(&agent, "agent", core.DefaultAgent, "agent the identity is for (only claude is supported for now)")
 		_ = c.RegisterFlagCompletionFunc("agent", completeAgents)
 	}
@@ -317,11 +332,19 @@ func (a *app) doctorRemotes(offline bool, report func(bool, string)) {
 			if core.MissingSSHUser(k.Source) {
 				report(false, k.Name+": ssh source has a user (sbx would log in as your local user; use "+core.WithSSHUser(k.Source)+")")
 			}
+			if core.LegacyQueryParams(k.Source) {
+				fixed, _ := core.ParseSource(k.Source, "", "")
+				report(false, k.Name+": ref and dir go after #, not ? (use "+fixed+" in "+a.configName()+")")
+			}
 		}
 		for _, d := range a.defs {
 			for _, src := range d.Kits {
 				if core.MissingSSHUser(src) {
 					report(false, d.Name+": kit "+src+" has no ssh user (use "+core.WithSSHUser(src)+" in "+core.CollapseHome(d.File(), a.home)+")")
+				}
+				if core.LegacyQueryParams(src) {
+					fixed, _ := core.ParseSource(src, "", "")
+					report(false, d.Name+": kit "+src+": ref and dir go after #, not ? (use "+fixed+" in "+core.CollapseHome(d.File(), a.home)+")")
 				}
 			}
 		}

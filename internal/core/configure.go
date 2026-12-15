@@ -55,7 +55,7 @@ func KitChoices(d Definition, available []Kit, reg *Registry, home string) (opti
 		}
 		i := slices.IndexFunc(options, func(o Kit) bool { return sameKit(o.Path, k) })
 		if i < 0 {
-			options = append(options, Kit{Name: filepath.Base(NormalizeSource(k)) + " (in definition)", Path: k, Remote: !isLocalKit(k)})
+			options = append(options, Kit{Name: KitHandle(k) + " (in definition)", Path: k, Remote: !isLocalKit(k)})
 			i = len(options) - 1
 		}
 		selected = append(selected, options[i].Path)

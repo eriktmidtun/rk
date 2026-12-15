@@ -15,7 +15,7 @@ func TestValidRemoteSource(t *testing.T) {
 	for _, ok := range []string{
 		remoteSrc,
 		"git+https://github.com/initech/sbx-kit-initech",
-		"git+ssh://git@github.com/initech/sbx-kit-initech.git?ref=v2",
+		"git+ssh://git@github.com/initech/sbx-kit-initech.git#ref=v2&dir=kits/initech",
 		"docker.io/sbx/playwright:1.61.1",
 		"ghcr.io/acme/kit@sha256:" + strings.Repeat("a", 64),
 		"acme/kit",
@@ -41,7 +41,8 @@ func TestSameSourceIgnoresRefAndSuffixes(t *testing.T) {
 	for _, s := range []string{
 		"git+ssh://github.com/initech/sbx-kit-initech",
 		"git+ssh://github.com/initech/sbx-kit-initech/",
-		"git+ssh://github.com/initech/sbx-kit-initech.git?ref=main",
+		"git+ssh://github.com/initech/sbx-kit-initech.git#ref=main",
+		"git+ssh://github.com/initech/sbx-kit-initech.git?ref=main", // as rk once suggested
 	} {
 		if !SameSource(remoteSrc, s) {
 			t.Errorf("%s should match %s", s, remoteSrc)
@@ -50,6 +51,62 @@ func TestSameSourceIgnoresRefAndSuffixes(t *testing.T) {
 	if SameSource(remoteSrc, "git+ssh://github.com/initech/other.git") {
 		t.Error("different repos must not match")
 	}
+	if SameSource(remoteSrc+"#dir=a", remoteSrc+"#dir=b") || SameSource(remoteSrc, remoteSrc+"#dir=a") {
+		t.Error("another dir is another kit")
+	}
+	if !SameSource(remoteSrc+"#ref=v1&dir=a", "git+https://github.com/initech/sbx-kit-initech#dir=a/") {
+		t.Error("the same dir, with another ref and scheme, is the same kit")
+	}
+}
+
+func TestParseSource(t *testing.T) {
+	for _, c := range []struct{ in, ref, dir, want string }{
+		{"git@github.com:initech/sbx-kits.git", "", "", "git+ssh://git@github.com/initech/sbx-kits.git"},
+		{"  git@github.com:initech/sbx-kits  ", "", "", "git+ssh://git@github.com/initech/sbx-kits"},
+		{"deploy@git.example.com:team/kits.git", "", "", "git+ssh://deploy@git.example.com/team/kits.git"},
+		{"https://github.com/initech/sbx-kits.git", "", "", "git+https://github.com/initech/sbx-kits.git"},
+		{"ssh://git@git.example.com:2222/team/kits.git", "", "", "git+ssh://git@git.example.com:2222/team/kits.git"},
+		{"git+ssh://github.com/initech/sbx-kits.git", "", "", "git+ssh://git@github.com/initech/sbx-kits.git"},
+		{"git@github.com:initech/sbx-kits.git", "v1", "/identities/initech/", "git+ssh://git@github.com/initech/sbx-kits.git#ref=v1&dir=identities/initech"},
+		{"git+https://github.com/initech/sbx-kits.git?ref=v1", "", "kits/x", "git+https://github.com/initech/sbx-kits.git#ref=v1&dir=kits/x"},
+		{"git+https://github.com/initech/sbx-kits.git#dir=kits/x&ref=v1", "v1", "", "git+https://github.com/initech/sbx-kits.git#ref=v1&dir=kits/x"},
+		{"docker.io/sbx/playwright:1.61.1", "", "", "docker.io/sbx/playwright:1.61.1"},
+		{"localhost:5000/acme/kit", "", "", "localhost:5000/acme/kit"},
+	} {
+		got, err := ParseSource(c.in, c.ref, c.dir)
+		if err != nil || got != c.want {
+			t.Errorf("ParseSource(%q, %q, %q) = %q, %v; want %q", c.in, c.ref, c.dir, got, err, c.want)
+		}
+	}
+	for _, c := range []struct{ in, ref, dir string }{
+		{"git@github.com:initech/sbx-kits.git#ref=v1", "v2", ""},
+		{"git@github.com:initech/sbx-kits.git#dir=a", "", "b"},
+		{"git@github.com:initech/sbx-kits.git", "", "../outside"},
+		{"git@github.com:initech/sbx-kits.git#branch=main", "", ""},
+		{"docker.io/sbx/playwright:1.61.1", "", "kits/x"},
+		{"https://github.com", "", ""},
+		{"not a source", "", ""},
+	} {
+		if got, err := ParseSource(c.in, c.ref, c.dir); err == nil {
+			t.Errorf("ParseSource(%q, %q, %q) = %q; want an error", c.in, c.ref, c.dir, got)
+		}
+	}
+}
+
+func TestKitHandle(t *testing.T) {
+	for src, want := range map[string]string{
+		remoteSrc:                         "sbx-kit-initech",
+		remoteSrc + "#ref=v1&dir=kits/x/": "x",
+		"docker.io/sbx/playwright:1.61.1": "playwright:1.61.1",
+		"/home/me/kits/claude-home":       "claude-home",
+	} {
+		if got := KitHandle(src); got != want {
+			t.Errorf("KitHandle(%s) = %s, want %s", src, got, want)
+		}
+	}
+	if !LegacyQueryParams(remoteSrc+"?ref=v1") || LegacyQueryParams(remoteSrc+"#ref=v1") || LegacyQueryParams("docker.io/a/b") {
+		t.Error("LegacyQueryParams")
+	}
 }
 
 func TestAllowlist(t *testing.T) {
@@ -57,7 +114,7 @@ func TestAllowlist(t *testing.T) {
 	if by := AllowedBy(allowed, remoteSrc); by != "github.com/initech/" {
 		t.Errorf("initech allowed by %q", by)
 	}
-	if by := AllowedBy(allowed, "git+ssh://git@github.com/initech/x.git?ref=v1"); by != "github.com/initech/" {
+	if by := AllowedBy(allowed, "git+ssh://git@github.com/initech/x.git#ref=v1&dir=kits/x"); by != "github.com/initech/" {
 		t.Errorf("user and ref should not matter, got %q", by)
 	}
 	if by := AllowedBy(allowed, "acme/kit"); by != "docker.io/" {

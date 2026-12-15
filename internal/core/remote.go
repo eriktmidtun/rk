@@ -1,12 +1,15 @@
 package core
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"os"
 	"os/exec"
+	"path"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 )
@@ -99,14 +102,119 @@ func stripQuery(s string) string {
 	return s
 }
 
-// NormalizeSource drops the ref parameter, a trailing slash and .git, so a pinned and an unpinned
-// reference to the same repository compare equal.
-func NormalizeSource(src string) string {
-	s := strings.TrimSuffix(stripQuery(src), "/")
-	return strings.TrimSuffix(s, ".git")
+// repoOf is the source without its parameters, a trailing slash and .git.
+func repoOf(src string) string {
+	return strings.TrimSuffix(strings.TrimSuffix(stripQuery(src), "/"), ".git")
 }
 
-func SameSource(a, b string) bool { return allowKey(a) == allowKey(b) }
+// NormalizeSource drops the ref parameter, a trailing slash and .git, so a pinned and an unpinned
+// reference to the same kit compare equal. The dir parameter stays: it picks another kit.
+func NormalizeSource(src string) string {
+	if _, dir := SourceParams(src); dir != "" {
+		return repoOf(src) + "#dir=" + dir
+	}
+	return repoOf(src)
+}
+
+// SameSource reports whether a and b are the same kit, whatever the scheme, ssh user or ref.
+func SameSource(a, b string) bool {
+	_, dirA := SourceParams(a)
+	_, dirB := SourceParams(b)
+	return allowKey(a) == allowKey(b) && dirA == dirB
+}
+
+// SourceParams is the ref and dir of a git source: after #, as sbx reads them, or after ? as
+// rk once suggested.
+func SourceParams(src string) (ref, dir string) {
+	i := strings.IndexAny(src, "?#")
+	if i < 0 {
+		return "", ""
+	}
+	for _, kv := range strings.FieldsFunc(src[i+1:], func(r rune) bool { return r == '&' || r == '#' || r == '?' }) {
+		k, v, _ := strings.Cut(kv, "=")
+		switch k {
+		case "ref":
+			ref = v
+		case "dir":
+			dir = strings.Trim(v, "/")
+		}
+	}
+	return ref, dir
+}
+
+// KitHandle is the name sbx gives a kit from src: its dir's last folder, or else the repository's
+// (or image's) name.
+func KitHandle(src string) string {
+	if _, dir := SourceParams(src); dir != "" {
+		return path.Base(dir)
+	}
+	return path.Base(repoOf(src))
+}
+
+// LegacyQueryParams reports a git source with ?ref= or ?dir=; sbx reads them after #.
+func LegacyQueryParams(src string) bool {
+	i := strings.IndexAny(src, "?#")
+	return IsGitSource(src) && i >= 0 && src[i] == '?'
+}
+
+var scpSourceRe = regexp.MustCompile(`^([A-Za-z0-9._-]+)@([A-Za-z0-9.-]+):(.+)$`)
+
+// ParseSource turns a clone URL, as GitHub's Clone button gives it, into the source sbx expects,
+// and adds ref and dir: git@github.com:org/repo.git becomes git+ssh://git@github.com/org/repo.git,
+// https://github.com/org/repo.git becomes git+https://github.com/org/repo.git. Parameters after
+// ? move after #. Registry references are kept as they are.
+func ParseSource(input, ref, dir string) (string, error) {
+	s := strings.TrimSpace(input)
+	base, params := s, ""
+	if i := strings.IndexAny(s, "?#"); i >= 0 {
+		base, params = s[:i], s[i+1:]
+	}
+	switch {
+	case strings.HasPrefix(base, "git+ssh://"), strings.HasPrefix(base, "git+https://"):
+	case strings.HasPrefix(base, "ssh://"), strings.HasPrefix(base, "https://"):
+		base = "git+" + base
+	case !strings.Contains(base, "://") && scpSourceRe.MatchString(base):
+		m := scpSourceRe.FindStringSubmatch(base)
+		base = "git+ssh://" + m[1] + "@" + m[2] + "/" + strings.TrimPrefix(m[3], "/")
+	}
+	if !IsGitSource(base) {
+		if params != "" || ref != "" || dir != "" {
+			return "", fmt.Errorf("%s: ref and dir only apply to git sources", input)
+		}
+		return s, ValidRemoteSource(s)
+	}
+	base = WithSSHUser(base)
+
+	srcRef, srcDir := SourceParams("#" + params)
+	for _, kv := range strings.FieldsFunc(params, func(r rune) bool { return r == '&' || r == '#' || r == '?' }) {
+		if k, _, _ := strings.Cut(kv, "="); k != "ref" && k != "dir" {
+			return "", fmt.Errorf("%s: unknown parameter %q; sbx knows ref and dir", input, k)
+		}
+	}
+	dir = strings.Trim(dir, "/")
+	if ref != "" && srcRef != "" && ref != srcRef {
+		return "", fmt.Errorf("%s already pins ref %s, not %s", input, srcRef, ref)
+	}
+	if dir != "" && srcDir != "" && dir != srcDir {
+		return "", fmt.Errorf("%s already has dir %s, not %s", input, srcDir, dir)
+	}
+	ref, dir = cmp.Or(ref, srcRef), cmp.Or(dir, srcDir)
+	if slices.Contains(strings.Split(dir, "/"), "..") {
+		return "", fmt.Errorf("dir %s leaves the repository", dir)
+	}
+	var p []string
+	if ref != "" {
+		p = append(p, "ref="+ref)
+	}
+	if dir != "" {
+		p = append(p, "dir="+dir)
+	}
+	out := base
+	if len(p) > 0 {
+		out += "#" + strings.Join(p, "&")
+	}
+	return out, ValidRemoteSource(out)
+}
 
 // MissingSSHUser reports a git+ssh:// source without a user. ssh then logs in as the local user,
 // which GitHub-style hosts reject; they only accept git@.
@@ -129,7 +237,7 @@ func WithSSHUser(src string) string {
 // allowKey is the form sbx matches kit.allowedSources prefixes against: host and path, without scheme,
 // user or ref. A registry reference without a registry host is on Docker Hub.
 func allowKey(src string) string {
-	s := NormalizeSource(src)
+	s := repoOf(src)
 	if rest, ok := strings.CutPrefix(s, "git+ssh://"); ok {
 		if at := strings.Index(rest, "@"); at >= 0 && at < strings.Index(rest+"/", "/") {
 			rest = rest[at+1:]

@@ -40,7 +40,7 @@ func identityCreateCmd() *cobra.Command {
 		Short: "Create an identity kit for a Claude subscription",
 		Long: "Writes <identityKits>/<name>/<name>.yaml. The subscription token comes from\n" +
 			"claude setup-token and is either stored now with sbx secret set <name>, or read by sbx\n" +
-			"from a password manager: --ref op://… or --command '<cmd>' saves that as the identity's\n" +
+			"from a password manager: --secret-ref op://… or --secret-command '<cmd>' saves that as the identity's\n" +
 			"default in rk.yaml, and rk new copies it into each definition's secrets block.\n" +
 			"--setup-token runs setup-token here and captures the token. Sign in as the account that\n" +
 			"should pay for this identity. Set RK_SETUP_TOKEN_CMD to change the command.",
@@ -114,7 +114,7 @@ func identityCreateCmd() *cobra.Command {
 					}
 					done("Secret", source.Describe()+" (default in "+a.configName()+")")
 				} else {
-					fmt.Println("No secret yet: rk new offers " + name + " once it has one (sbx secret set " + name + ", or rk identity create --force with --ref/--command).")
+					fmt.Println("No secret yet: rk new offers " + name + " once it has one (sbx secret set " + name + ", or rk identity create --force with --secret-ref/--secret-command).")
 				}
 				a.inspectKit(path)
 				a.afterIdentity(name)
@@ -160,7 +160,7 @@ func identityCreateCmd() *cobra.Command {
 	}
 	c.Flags().BoolVar(&setupToken, "setup-token", false, "run claude setup-token and capture the token")
 	c.Flags().BoolVar(&force, "force", false, "overwrite an existing identity kit")
-	sf.register(c)
+	sf.register(c, true)
 	return c
 }
 

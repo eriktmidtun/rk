@@ -545,7 +545,7 @@ func orNone(s string) string {
 func kitNames(paths []string) string {
 	names := make([]string, len(paths))
 	for i, p := range paths {
-		names[i] = filepath.Base(core.NormalizeSource(p))
+		names[i] = core.KitHandle(p)
 	}
 	return orNone(strings.Join(names, ", "))
 }

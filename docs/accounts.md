@@ -30,8 +30,8 @@ stops rather than leaving accounts out.
 ```sh
 rk identity create work                 # asks where the token comes from
 rk identity create work --setup-token   # log in here, store the token as a global sbx secret
-rk identity create work --ref "op://Private/Claude work/credential"   # sbx reads it from 1Password
-rk identity create work --command "bw get password claude-work"       # or from any CLI
+rk identity create work --secret-ref "op://Private/Claude work/credential"   # sbx reads it from 1Password
+rk identity create work --secret-command "bw get password claude-work"       # or from any CLI
 rk identity add-remote initech git+ssh://git@github.com/initech/sbx-kit-initech.git
 rk identity ls                          # agent, domain or source, secret, which definitions use it
 rk identity test work                   # check the token from the host and through the sandbox proxy
@@ -61,7 +61,7 @@ sbx resolves a sandbox's secrets itself, from the `secrets:` block of its `sbxen
 They are stored for that sandbox only, and checked when it is created.
 
 An account can have a default in `~/.config/rk/rk.yaml`. `rk identity create` and `add-remote`
-set it from `--ref`, `--command` and `--refresh`, or from the prompt:
+set it from `--secret-ref`, `--secret-command` and `--secret-refresh`, or from the prompt:
 
 ```yaml
 identitySecrets:
@@ -89,6 +89,16 @@ fetches it when it creates the sandbox, so a team can share and update it.
 rk identity add-remote initech git+ssh://git@github.com/initech/sbx-kit-initech.git
 ```
 
+You can paste the URL from GitHub's Clone button as it is: rk turns
+`git@github.com:initech/sbx-kit-initech.git` and `https://github.com/initech/sbx-kit-initech.git`
+into the `git+ssh://` and `git+https://` form sbx expects. `--ref` pins a branch, tag or
+commit, and `--dir` picks the kit's folder when the repository holds more than one:
+
+```sh
+rk identity add-remote initech git@github.com:initech/sbx-kits.git --dir identities/initech --ref v1
+# stored as git+ssh://git@github.com/initech/sbx-kits.git#ref=v1&dir=identities/initech
+```
+
 This adds it to `~/.config/rk/rk.yaml`:
 
 ```yaml
@@ -106,8 +116,8 @@ remoteIdentities:
    `--allow-org` the whole owner, and
 4. asks where the secret comes from.
 
-A kit in a definition counts as this account when its source matches, ignoring `?ref=`, a
-trailing `.git` and a trailing `/`. Sandboxes keep the version they were created with, and
+A kit in a definition counts as this account when its source matches, ignoring `ref`, the
+scheme, a trailing `.git` and a trailing `/`; a different `dir` is a different kit. Sandboxes keep the version they were created with, and
 `rk recreate` fetches the current one. To pin a definition, add sbx's `ref` parameter to the
 source in its `sbxenv.yaml`.
 

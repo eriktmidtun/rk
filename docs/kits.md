@@ -74,8 +74,12 @@ rk kit add-remote playwright docker.io/sbx/playwright:1.61.1
 rk kit rm playwright
 ```
 
-The source is a `git+ssh://`, `git+https://` or registry reference, passed to sbx as it is.
-Pin it with `?ref=`. `add-remote` checks the source in the same way as
+The source is a registry reference or a git repository. For git, paste the URL from GitHub's
+Clone button (`git@github.com:org/repo.git` or `https://github.com/org/repo.git`) or give the
+`git+ssh://`/`git+https://` form; rk stores sbx's form,
+`git+ssh://git@github.com/org/repo.git#ref=v1&dir=kits/x`. `--ref` pins a branch, tag or
+commit, and `--dir` picks the kit's folder in the repository. `rk doctor` points out sources that
+still use `?ref=`. `add-remote` checks the source in the same way as
 [for accounts](accounts.md#accounts-kept-in-git-or-a-registry):
 
 - the name is free,

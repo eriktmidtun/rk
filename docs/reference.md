@@ -63,7 +63,7 @@ To change a registered tenant, run `rk config`.
 | Command | What it does |
 | --- | --- |
 | `rk identity create [name]` | Create a Claude account and its secret. |
-| `rk identity add-remote <name> <source>` | Register an account that sbx loads from git or a registry. |
+| `rk identity add-remote <name> <source>` | Register an account that sbx loads from git or a registry. Takes GitHub's clone URLs; `--ref` pins it, `--dir` picks the kit's folder in the repository. |
 | `rk identity ls` | List accounts: agent, domain or source, secret, and which definitions use them. |
 | `rk identity test [name]` | Check the token from the host and through the proxy in each sandbox that uses it. |
 | `rk identity rm [name]` | Delete a local account and its secret, or unregister a remote one. |
@@ -75,7 +75,7 @@ To change a registered tenant, run `rk config`.
 | Command | What it does |
 | --- | --- |
 | `rk setup` | Install the kits that come with rk into the shared kits folder, `~/.sbx/kits` unless `sharedKits` says otherwise. Run it again after upgrading rk. Inside a clone of rk, or with `--from <clone>/kits`, it links them instead of copying. |
-| `rk kit add-remote <name> <source>` | Register a kit that sbx loads from git or a registry. |
+| `rk kit add-remote <name> <source>` | Register a kit that sbx loads from git or a registry. Takes GitHub's clone URLs; `--ref` pins it, `--dir` picks the kit's folder in the repository. |
 | `rk kit rm <name>` | Unregister a remote kit. |
 | `rk template build <name>` | Build `templates/<name>/Dockerfile`, load it into sbx, and offer to recreate the sandboxes that use it. |
 | `rk template ls` | List templates and how many sandboxes use each. |

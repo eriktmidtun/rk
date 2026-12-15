@@ -176,7 +176,7 @@ definition uses the [`claude-history` kit](docs/kits.md#claude-history).
 
 ```sh
 rk identity create acme-max --setup-token   # log in, and store the token as an sbx secret
-rk identity create globex --ref "op://Vault/Globex Claude/credential"   # or read it from 1Password
+rk identity create globex --secret-ref "op://Vault/Globex Claude/credential"   # or read it from 1Password
 ```
 
 `rk new` then asks which account a sandbox uses. Pin a tenant to its accounts with

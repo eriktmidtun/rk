@@ -48,9 +48,14 @@ kits into `~/.sbx/kits`:
 
 | How | Command |
 | --- | --- |
-| Homebrew, on macOS or Linux | `brew install eriktmidtun/tap/rk` |
-| Go 1.27 or later | `go install github.com/eriktmidtun/rk/cmd/rk@latest` |
+| Go 1.27 or later (recommended) | `go install github.com/eriktmidtun/rk/cmd/rk@latest` |
 | From a clone, with [mise](https://mise.jdx.dev) | `git clone https://github.com/eriktmidtun/rk.git && cd rk && mise install && mise run install` |
+| Homebrew, on Linux | `brew install eriktmidtun/tap/rk` |
+
+> [!WARNING]
+> Homebrew on macOS is not recommended yet. rk is not signed and notarized with an Apple
+> Developer ID, so macOS blocks the Homebrew build until you remove its quarantine flag, after
+> every install and upgrade. Use `go install` until rk is signed.
 
 Built from a clone, `rk setup` links the kits instead of copying them, so editing a kit in
 the clone changes it for every sandbox. Then check your setup:

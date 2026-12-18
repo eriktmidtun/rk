@@ -7,6 +7,9 @@ Split your work into **tenants**, such as a client, an employer or your own proj
 
 - **Effortless sandboxes.** `rk new` sets one up in a few questions, and `rk run` starts it from any folder.
   `rk identity` adds an LLM account in one command, and kits are shared across tenants and picked from a list.
+- **Kits from git catalogs.** Register your team's git repository of kits once, from any git
+  host, then search it and tick the kits you want. rk works out each kit's `#ref` and `#dir`,
+  pins it, and tells you when it changes.
 - **Separated data.** Tenants never share folders, and no sandbox can mount another tenant's files.
 - **Separated subscriptions.** Each tenant runs on its own Claude accounts.
 - **Plain sbx.** rk writes ordinary `sbxenv.yaml` files, so `sbx env run` works without it.
@@ -188,6 +191,23 @@ rk identity create globex --secret-ref "op://Vault/Globex Claude/credential"   #
 `identities:` in `~/.config/rk/rk.yaml`. [docs/accounts.md](docs/accounts.md) covers secrets,
 accounts kept in git, and `rk identity test`.
 
+### Add kits from a git catalog
+
+Easily add kits from git catalogs: a git repository of kits, such as your team's or
+[docker/sbx-kits-contrib](https://github.com/docker/sbx-kits-contrib), on any git host.
+
+```sh
+rk kit catalog add team git@gitlab.com:acme/sbx-kits.git   # register it once
+rk kit catalog search                # tick kits to add, or to update when they changed
+rk kit update                        # move every changed kit to its catalog's latest commit
+```
+
+![rk kit catalog add registers a team's repository of kits; rk kit catalog search ticks two of them, pinned to the commit it found; after a kit changes in the repository, search shows the version change and rk kit update re-pins it in rk.yaml and the sandbox that uses it](docs/demo/catalogs.gif)
+
+rk pins each kit to the commit it found, so a sandbox gets the same kit until you update it.
+When a kit's folder changes in the catalog, search and `rk kit update` show it, and updating
+re-pins the definitions that use the kit too. See [docs/kits.md](docs/kits.md#kit-catalogs).
+
 ### Let a tenant reach more hosts
 
 sbx blocks every host it doesn't know. `rk network` lists what it blocked for the tenant you're
@@ -258,7 +278,7 @@ Sandbox, tenant and account names complete too. Inside a tenant's workspaces, sa
 
 - [docs/configuration.md](docs/configuration.md): `~/.config/rk/rk.yaml`, folder layout, and the rules rk checks
 - [docs/accounts.md](docs/accounts.md): accounts, secrets, accounts kept in git, `rk identity`
-- [docs/kits.md](docs/kits.md): the shared kits, remote kits, and templates
+- [docs/kits.md](docs/kits.md): the shared kits, remote kits, kit catalogs, and templates
 - [docs/reference.md](docs/reference.md): every command, `--json` output, and exit codes
 - [CONTRIBUTING.md](CONTRIBUTING.md): building, tests, and checking rk after an sbx upgrade
 - `rk --help` and `rk <command> --help`: the same reference, offline

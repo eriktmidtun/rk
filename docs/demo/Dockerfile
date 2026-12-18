@@ -1,4 +1,4 @@
-# Records docs/demo/demo.gif from demo.tape. Run docs/demo/record.sh; see CONTRIBUTING.md.
+# Records the GIFs in docs/demo from their tapes. Run docs/demo/record.sh; see CONTRIBUTING.md.
 FROM golang:1.27 AS build
 WORKDIR /src
 COPY go.mod go.sum ./
@@ -12,4 +12,4 @@ RUN apt-get update && apt-get install -y --no-install-recommends git fish \
 COPY --from=build /rk /captions /usr/local/bin/
 COPY kits /opt/rk/kits
 COPY docs/demo/sbx /usr/local/bin/sbx
-COPY docs/demo/setup.sh docs/demo/setup.fish docs/demo/render.sh /opt/rk/
+COPY docs/demo/setup.sh docs/demo/setup.fish docs/demo/render.sh docs/demo/catalogs-setup.sh docs/demo/catalogs-change.sh /opt/rk/

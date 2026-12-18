@@ -42,7 +42,7 @@ env = { RK_SBX_CONTRACT = "1" }
 run = "go test ./internal/sbx -run Contract -v -count=1"
 
 [tasks.demo]
-description = "Record docs/demo/demo.gif again, in Docker"
+description = "Record the GIFs in docs/demo again, in Docker (docs/demo/record.sh catalogs for one)"
 run = "docs/demo/record.sh"
 
 [tasks."release:check"]

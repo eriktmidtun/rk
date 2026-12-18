@@ -14,7 +14,7 @@ With [mise](https://mise.jdx.dev), `mise install` gets the Go and GoReleaser ver
 | `mise run test` | checks formatting, runs `go vet` and the tests |
 | `mise run fmt` | formats the Go code |
 | `mise run test:contract` | the [contract test](#after-upgrading-sbx) against your sbx |
-| `mise run demo` | records the README's GIF again |
+| `mise run demo` | records the README's GIFs again |
 | `mise run release:check` | builds a release into `dist/` without publishing |
 
 Without mise:
@@ -113,9 +113,12 @@ its next save. A file newer than rk is refused, so an old rk never overwrites a 
 - When you add or rename a command, update `docs/reference.md`. A test checks that it lists
   every command.
 - Examples show real output: run them against a scratch `RK_HOME`.
-- The README's GIF is recorded from `docs/demo/demo.tape` with [VHS](https://github.com/charmbracelet/vhs).
-  After changing the wizards, record it again with `mise run demo` or `docs/demo/record.sh`. It only needs Docker:
+- The README's GIFs are recorded from `docs/demo/demo.tape` and `docs/demo/catalogs.tape` with
+  [VHS](https://github.com/charmbracelet/vhs). After changing the wizards, record them again with
+  `mise run demo` or `docs/demo/record.sh`, or one with `docs/demo/record.sh catalogs`. It only needs Docker:
   it builds rk in a container and records it there, with a made-up home folder and a stand-in
-  `sbx` that never starts a sandbox, so nothing from your machine ends up in the GIF.
+  `sbx` that never starts a sandbox, so nothing from your machine ends up in the GIF. The
+  catalogs demo searches a made-up team repository, built in the container by
+  `docs/demo/catalogs-setup.sh`, so it needs no network.
   The captions are the `# caption:` comments in the tape; `docs/demo/captions` times them and
   burns them in with ffmpeg. Put each one just before the key that brings up its step.

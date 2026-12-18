@@ -1,10 +1,13 @@
 #!/bin/sh
-# Stand-in for sbx in the demo recording: answers the read-only calls rk makes while it
-# writes definitions. Anything else fails, so the demo never pretends to start a sandbox.
+# Stand-in for sbx in the demo recordings: answers the read-only calls rk makes while it
+# writes definitions, and keeps kit.allowedSources in a file. Anything else fails, so the demo
+# never pretends to start a sandbox.
+allowed=/tmp/sbx-allowed-sources
 case "$*" in
   "ls --json") echo '[]' ;;
   "secret ls --json") echo '{"secrets":[]}' ;;
-  "settings get kit.allowedSources") echo '[]' ;;
+  "settings get kit.allowedSources") cat "$allowed" 2>/dev/null || echo '[]' ;;
+  "settings set kit.allowedSources "*) echo "$4" > "$allowed" ;;
   "--version") echo "sbx version v0.56.0" ;;
   *) echo "the demo has no real sbx: sbx $*" >&2; exit 1 ;;
 esac

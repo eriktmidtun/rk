@@ -99,7 +99,7 @@ still use `?ref=`. `add-remote` checks the source in the same way as
 
 ## Kit catalogs
 
-A catalog is a git repository of kits that rk searches, such as
+Easily add kits from git catalogs. A catalog is a git repository of kits that rk searches, such as
 [docker/sbx-kits-contrib](https://github.com/docker/sbx-kits-contrib) or your team's own. rk
 works out each kit's `#ref` and `#dir`.
 
@@ -110,6 +110,8 @@ rk kit catalog search            # every catalog; tick kits to add or update
 rk kit catalog search github --catalog contrib --agent claude
 rk kit update                    # re-pin the kits that changed
 ```
+
+![rk kit catalog add registers a team's repository of kits; rk kit catalog search ticks two of them; after a kit changes, search shows the version change and rk kit update re-pins it](demo/catalogs.gif)
 
 `rk kit catalog add` takes a clone URL from any git host, or a `git+ssh://`/`git+https://`
 source. Without `--ref` the catalog follows the repository's default branch, whatever it is

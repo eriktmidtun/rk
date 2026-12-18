@@ -206,29 +206,15 @@ func addRemoteCmd(identity bool) *cobra.Command {
 			}
 			a.reg.AddRemote(identity, k)
 			if identity {
-				kind, s, err := chooseSecretSource(sf, true, false, "Where does the secret come from?")
+				after, err := a.askIdentitySecret(name, sf)
 				if err != nil {
 					return err
-				}
-				switch kind {
-				case secretRef, secretCommand:
-					a.reg.SetIdentitySecret(name, s)
 				}
 				if err := a.reg.Save(a.home); err != nil {
 					return err
 				}
 				done("Registry", "added "+name+" to "+list)
-				switch kind {
-				case secretRef, secretCommand:
-					done("Secret", s.Describe()+" (copied into new definitions)")
-				case secretGlobal:
-					fmt.Println("sbx asks for the secret now (service " + name + "):")
-					if err := sbx.PromptSecret(name); err != nil {
-						fmt.Println(warnStyle.Render("could not store it; run sbx secret set " + name))
-					}
-				default:
-					fmt.Println("No secret yet: add one with sbx secret set " + name + ", or a secrets." + name + " entry in a definition.")
-				}
+				after()
 				fmt.Println("\nThe name must be the credential service the kit asks for. rk new offers " + name + " at the " + core.AccountLabel(agent) + " step.")
 			} else {
 				if err := a.reg.Save(a.home); err != nil {
@@ -251,12 +237,39 @@ func addRemoteCmd(identity bool) *cobra.Command {
 	return c
 }
 
+// askIdentitySecret asks where a remote account's secret comes from and sets its default in the
+// registry. after finishes the job once the registry is saved: it reports the choice, or lets sbx
+// ask for a global secret.
+func (a *app) askIdentitySecret(name string, sf secretFlags) (after func(), err error) {
+	kind, s, err := chooseSecretSource(sf, true, false, "Where does the secret for "+name+" come from?")
+	if err != nil {
+		return nil, err
+	}
+	switch kind {
+	case secretRef, secretCommand:
+		a.reg.SetIdentitySecret(name, s)
+	}
+	return func() {
+		switch kind {
+		case secretRef, secretCommand:
+			done("Secret", s.Describe()+" (copied into new definitions)")
+		case secretGlobal:
+			fmt.Println("sbx asks for the secret now (service " + name + "):")
+			if err := sbx.PromptSecret(name); err != nil {
+				fmt.Println(warnStyle.Render("could not store it; run sbx secret set " + name))
+			}
+		default:
+			fmt.Println("No secret yet for " + name + ": add one with sbx secret set " + name + ", or a secrets." + name + " entry in a definition.")
+		}
+	}, nil
+}
+
 func kitCmd() *cobra.Command {
 	c := &cobra.Command{
 		Use:   "kit",
-		Short: "Register and remove remote kits",
+		Short: "Register, update and remove remote kits, and search kit catalogs for them",
 	}
-	c.AddCommand(addRemoteCmd(false), kitRmCmd())
+	c.AddCommand(addRemoteCmd(false), kitRmCmd(), kitUpdateCmd(), catalogCmd())
 	return c
 }
 
@@ -366,6 +379,18 @@ func (a *app) doctorRemotes(offline bool, report func(bool, string)) {
 			doctorNote("skip", "reachability of git sources (--offline)")
 		} else {
 			a.doctorReachable(remotes, report)
+		}
+	}
+
+	if len(a.reg.KitCatalogs) > 0 {
+		if offline {
+			doctorNote("skip", "reachability of kit catalogs (--offline)")
+		} else {
+			var cats []core.RemoteKit
+			for _, c := range a.reg.KitCatalogs {
+				cats = append(cats, core.RemoteKit{Name: "catalog " + c.Name, Source: c.URL})
+			}
+			a.doctorReachable(cats, report)
 		}
 	}
 

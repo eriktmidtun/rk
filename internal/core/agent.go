@@ -68,17 +68,24 @@ func KitRequires(dir string) []string {
 			break
 		}
 	}
+	if data == nil {
+		return nil
+	}
 	var spec struct {
 		Requires yaml.Node `yaml:"requires"`
 	}
-	if data == nil || yaml.Unmarshal(data, &spec) != nil {
+	if yaml.Unmarshal(data, &spec) != nil {
 		return nil
 	}
+	return requiresNames(spec.Requires)
+}
+
+func requiresNames(n yaml.Node) []string {
 	var out []string
-	switch spec.Requires.Kind {
+	switch n.Kind {
 	case yaml.SequenceNode:
 		var list []string
-		_ = spec.Requires.Decode(&list)
+		_ = n.Decode(&list)
 		for _, r := range list {
 			name, _, _ := strings.Cut(r, "@")
 			out = append(out, name)
@@ -87,7 +94,7 @@ func KitRequires(dir string) []string {
 		var m struct {
 			Agent string `yaml:"agent"`
 		}
-		_ = spec.Requires.Decode(&m)
+		_ = n.Decode(&m)
 		if m.Agent != "" {
 			out = append(out, m.Agent)
 		}

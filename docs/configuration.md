@@ -19,6 +19,7 @@ in your editor. This page lists every key.
 ~/.sbx/templates/<name>/       templates shared by every tenant (sharedTemplates)
 ~/.sbx/identities/<name>/      accounts, see accounts.md
 ~/.local/state/rk/usage.json   when each sandbox was last used, to sort the picker
+~/.cache/rk/catalogs/<name>/   the kit catalogs rk fetched, see kits.md
 ```
 
 The folders can be anywhere. `rk tenants new` asks for them, `--workspaces` and
@@ -72,6 +73,12 @@ identitySecrets:               # default secret source per account, see accounts
 remoteKits:                    # kits sbx loads from git or a registry, see kits.md
   - name: playwright
     source: docker.io/sbx/playwright:1.61.1
+
+kitCatalogs:                   # git repositories to search for kits, see kits.md
+  - name: contrib
+    url: git+https://github.com/docker/sbx-kits-contrib.git
+  - name: team                 # #ref and #dir are optional: the branch to follow, the folder to search
+    url: git+ssh://git@gitlab.example.com/platform/infra.git#ref=stable&dir=sandbox/kits
 
 remoteIdentities:              # accounts kept in git or a registry, see accounts.md
   - name: initech

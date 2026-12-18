@@ -167,20 +167,64 @@ func Reconfigure(d Definition, c Configuration, reg *Registry, home string) ([]b
 	if err := editSecrets(m, c.Secrets); err != nil {
 		return nil, err
 	}
+	return encodeDefinition(&doc, data, d, *root, reg, home)
+}
 
+// encodeDefinition writes doc back in data's indentation, and checks it as rk ls would.
+func encodeDefinition(doc *yaml.Node, data []byte, d Definition, root Root, reg *Registry, home string) ([]byte, error) {
 	var buf bytes.Buffer
 	enc := yaml.NewEncoder(&buf)
 	enc.SetIndent(detectIndent(data))
-	if err := enc.Encode(&doc); err != nil {
+	if err := enc.Encode(doc); err != nil {
 		return nil, err
 	}
 	if err := enc.Close(); err != nil {
 		return nil, err
 	}
-	if _, err := parseDefinition(buf.Bytes(), d.Dir, *root, reg, home); err != nil {
+	if _, err := parseDefinition(buf.Bytes(), d.Dir, root, reg, home); err != nil {
 		return nil, err
 	}
 	return buf.Bytes(), nil
+}
+
+// RepinKit points d's entries for the kit src, the same kit at another ref, at src. Kit parameters,
+// comments and the rest of the file stay as they are. changed is false when no entry needed it.
+func RepinKit(d Definition, src string, reg *Registry, home string) (data []byte, changed bool, err error) {
+	root := reg.Get(d.Tenant)
+	if root == nil {
+		return nil, false, fmt.Errorf("tenant %q is not registered", d.Tenant)
+	}
+	old, err := os.ReadFile(d.File())
+	if err != nil {
+		return nil, false, err
+	}
+	var doc yaml.Node
+	if err := yaml.Unmarshal(old, &doc); err != nil {
+		return nil, false, fmt.Errorf("%s: %w", d.File(), err)
+	}
+	if doc.Kind != yaml.DocumentNode || len(doc.Content) == 0 {
+		return nil, false, fmt.Errorf("%s: not a mapping", d.File())
+	}
+	seq := mapGet(doc.Content[0], "kits")
+	if seq == nil || seq.Kind != yaml.SequenceNode {
+		return old, false, nil
+	}
+	for _, n := range seq.Content {
+		v := n
+		if n.Kind == yaml.MappingNode {
+			v = mapGet(n, "source")
+		}
+		if v == nil || v.Kind != yaml.ScalarNode || isLocalKit(v.Value) || v.Value == src || !SameSource(v.Value, src) {
+			continue
+		}
+		v.Value, v.Style = src, 0
+		changed = true
+	}
+	if !changed {
+		return old, false, nil
+	}
+	data, err = encodeDefinition(&doc, old, d, *root, reg, home)
+	return data, err == nil, err
 }
 
 func SaveDefinitionFile(d Definition, data []byte) error {

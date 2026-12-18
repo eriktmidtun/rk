@@ -1,6 +1,7 @@
 package core
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"errors"
@@ -296,24 +297,40 @@ func CheckReachable(src string, timeout time.Duration) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "git", "ls-remote", "--quiet", url, "HEAD")
-	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
+	_, err := runGit(ctx, "", timeout, "ls-remote", "--quiet", url, "HEAD")
+	return err
+}
+
+// runGit runs git without prompts: SSH in batch mode, no terminal prompt for HTTPS. An error
+// carries git's first line of output.
+func runGit(ctx context.Context, dir string, timeout time.Duration, args ...string) (string, error) {
+	return runGitEnv(ctx, dir, timeout, nil, args...)
+}
+
+func runGitEnv(ctx context.Context, dir string, timeout time.Duration, env []string, args ...string) (string, error) {
+	if dir != "" {
+		args = append([]string{"-C", dir}, args...)
+	}
+	cmd := exec.CommandContext(ctx, "git", args...)
+	cmd.Env = append(append(os.Environ(), "GIT_TERMINAL_PROMPT=0"), env...)
 	if os.Getenv("GIT_SSH_COMMAND") == "" {
 		cmd.Env = append(cmd.Env, fmt.Sprintf("GIT_SSH_COMMAND=ssh -o BatchMode=yes -o ConnectTimeout=%d", int(timeout.Seconds())))
 	}
-	out, err := cmd.CombinedOutput()
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	err := cmd.Run()
 	if ctx.Err() != nil {
-		return fmt.Errorf("timed out after %s", timeout)
+		return "", fmt.Errorf("timed out after %s", timeout)
 	}
 	if err != nil {
-		for _, l := range strings.Split(string(out), "\n") {
+		for _, l := range strings.Split(stderr.String()+stdout.String(), "\n") {
 			if l = strings.TrimSpace(l); l != "" {
-				return errors.New(l)
+				return "", errors.New(l)
 			}
 		}
-		return err
+		return "", err
 	}
-	return nil
+	return strings.TrimSpace(stdout.String()), nil
 }
 
 func findRemote(list []RemoteKit, name string) *RemoteKit {

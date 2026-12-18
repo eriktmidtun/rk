@@ -77,6 +77,11 @@ To change a registered tenant, run `rk config`.
 | `rk setup` | Install the kits that come with rk into the shared kits folder, `~/.sbx/kits` unless `sharedKits` says otherwise. Run it again after upgrading rk. Inside a clone of rk, or with `--from <clone>/kits`, it links them instead of copying. |
 | `rk kit add-remote <name> <source>` | Register a kit that sbx loads from git or a registry. Takes GitHub's clone URLs; `--ref` pins it, `--dir` picks the kit's folder in the repository. |
 | `rk kit rm <name>` | Unregister a remote kit. |
+| `rk kit update [name...]` | Move the pins of remote kits and accounts that changed in their catalog to its latest commit, in `rk.yaml` and in the definitions that use them, and offer to recreate those sandboxes. `--yes` doesn't ask. |
+| `rk kit catalog add <name> <url>` | Register a git repository of kits from any host, and fetch it. `--ref` sets the branch it follows, `--dir` searches one folder. Adds no kit. |
+| `rk kit catalog ls` | List the catalogs, their branch, how many kits each has, and when rk last fetched them. |
+| `rk kit catalog rm <name>` | Unregister a catalog and delete its cache. The kits added from it stay. |
+| `rk kit catalog search [query]` | Fetch the catalogs, list their kits with whether each is new, up to date, changed or following a branch, and tick the ones to add or update. `--catalog`, `--agent` and `--offline` narrow it; `--follow` adds kits following the branch. `--list`, or no terminal, prints every kit and its status instead of the picker. |
 | `rk template build <name>` | Build `templates/<name>/Dockerfile`, load it into sbx, and offer to recreate the sandboxes that use it. |
 | `rk template ls` | List templates and how many sandboxes use each. |
 

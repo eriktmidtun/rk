@@ -83,6 +83,7 @@ type Registry struct {
 	Cmd              []string                `yaml:"cmd,omitempty"`
 	RemoteKits       []RemoteKit             `yaml:"remoteKits,omitempty"`
 	RemoteIdentities []RemoteKit             `yaml:"remoteIdentities,omitempty"`
+	KitCatalogs      []KitCatalog            `yaml:"kitCatalogs,omitempty"`
 	IdentitySecrets  map[string]SecretSource `yaml:"identitySecrets,omitempty"`
 	Tenants          []Root                  `yaml:"tenants"`
 }
@@ -200,6 +201,9 @@ func LoadRegistryFrom(path string) (*Registry, error) {
 		return nil, fmt.Errorf("%s: default %q is not one of the tenants", path, reg.Default)
 	}
 	if err := reg.validateRemotes(); err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	if err := reg.validateCatalogs(); err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 	reg.SetDefault(reg.Default)

@@ -111,7 +111,7 @@ rk kit catalog search github --catalog contrib --agent claude
 rk kit update                    # re-pin the kits that changed
 ```
 
-![rk kit catalog add registers a team's repository of kits; rk kit catalog search ticks two of them; after a kit changes, search shows the version change and rk kit update re-pins it](demo/catalogs.gif)
+![rk kit catalog add registers a team's repository of kits; rk kit catalog search ticks two of them; rk new offers them at the Kits step and writes the pinned source into sbxenv.yaml; after a kit changes, search shows the version change and rk kit update re-pins it](demo/catalogs.gif)
 
 `rk kit catalog add` takes a clone URL from any git host, or a `git+ssh://`/`git+https://`
 source. Without `--ref` the catalog follows the repository's default branch, whatever it is

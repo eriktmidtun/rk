@@ -202,9 +202,11 @@ rk kit catalog search                # tick kits to add, or to update when they 
 rk kit update                        # move every changed kit to its catalog's latest commit
 ```
 
-![rk kit catalog add registers a team's repository of kits; rk kit catalog search ticks two of them, pinned to the commit it found; after a kit changes in the repository, search shows the version change and rk kit update re-pins it in rk.yaml and the sandbox that uses it](docs/demo/catalogs.gif)
+![rk kit catalog add registers a team's repository of kits; rk kit catalog search ticks two of them, pinned to the commit it found; rk new offers them at the Kits step and writes the pinned source into sbxenv.yaml; after a kit changes in the repository, search shows the version change and rk kit update re-pins it in rk.yaml and the sandbox that uses it](docs/demo/catalogs.gif)
 
-rk pins each kit to the commit it found, so a sandbox gets the same kit until you update it.
+The added kits show up as `(remote)` at `rk new`'s and `rk configure`'s Kits step, and a ticked
+one goes into the sandbox's `sbxenv.yaml` with its pinned source. rk pins each kit to the commit
+it found, so a sandbox gets the same kit until you update it.
 When a kit's folder changes in the catalog, search and `rk kit update` show it, and updating
 re-pins the definitions that use the kit too. See [docs/kits.md](docs/kits.md#kit-catalogs).
 

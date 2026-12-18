@@ -6,8 +6,8 @@ Require rk
 
 Set Shell fish
 Set FontSize 16
-Set Width 1100
-Set Height 700
+Set Width 1280
+Set Height 760
 Set Padding 24
 Set TypingSpeed 70ms
 Set Theme "Catppuccin Mocha"
@@ -33,10 +33,28 @@ Enter Sleep 3s
 Enter Sleep 3s
 Type "y" Sleep 4s
 
-# A sandbox that uses java-tools, set up off camera; then the catalog changes.
+# caption: rk new offers the added kits at the Kits step
+Type "clear" Enter
+Type "rk new" Sleep 600ms
+Enter Sleep 1.5s
+Enter Sleep 1s
+Enter Sleep 1s
+Enter Sleep 1.2s
+Type "webshop" Sleep 1.2s
+Enter Sleep 1.5s
+Enter Sleep 2s
+# caption: Tick one, as any other kit
+Down Sleep 400ms Down Sleep 400ms Down Sleep 600ms Type "x" Sleep 2s
+Enter Sleep 1.5s
+# caption: sbxenv.yaml gets the kit's source, pinned to the commit
+Enter Sleep 6s
+Enter Sleep 2s
+Type "n" Sleep 2s
+
+# Off camera: someone on the team changes java-tools in the catalog.
 Hide
-Type " cd ~/code; rk new --yes --path webshop --kit java-tools >/dev/null; cd ~; sh /opt/rk/catalogs-change.sh; clear" Enter
-Sleep 3s
+Type " sh /opt/rk/catalogs-change.sh; clear" Enter
+Sleep 2s
 Show
 
 # caption: Later, someone moves java-tools to Java 25: search shows what changed

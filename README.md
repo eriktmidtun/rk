@@ -69,7 +69,7 @@ ok   found sbx
 ok   found git
 ok   found docker
 ok   found editor nvim ($VISUAL, $EDITOR or nvim)
-ok   sbx 0.56.0 is a version rk is tested with
+ok   sbx 0.57.0 is a version rk is tested with
 ...
 ```
 

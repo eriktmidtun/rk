@@ -12,7 +12,7 @@ import (
 // raise MaxTested to it.
 const (
 	MinTested = "0.53.0"
-	MaxTested = "0.56.0"
+	MaxTested = "0.57.0"
 )
 
 var versionRe = regexp.MustCompile(`\bv?(\d+\.\d+\.\d+)\b`)
@@ -48,7 +48,7 @@ func Version() (string, error) {
 // Tested reports whether v is within MinTested and MaxTested.
 func Tested(v string) bool { return Compare(v, MinTested) >= 0 && Compare(v, MaxTested) <= 0 }
 
-// TestedRange is "0.53.0 to 0.56.0", for messages.
+// TestedRange is "0.53.0 to 0.57.0", for messages.
 func TestedRange() string { return MinTested + " to " + MaxTested }
 
 // Compare orders two x.y.z versions numerically: -1, 0 or 1.

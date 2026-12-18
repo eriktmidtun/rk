@@ -140,8 +140,8 @@ func TestVersionFallsBackToSubcommand(t *testing.T) {
 
 func TestTestedRange(t *testing.T) {
 	for v, want := range map[string]bool{
-		"0.52.9": false, MinTested: true, "0.54.1": true, "0.55.0": true, MaxTested: true,
-		"0.56.1": false, "0.100.0": false, "1.0.0": false,
+		"0.52.9": false, MinTested: true, "0.54.1": true, "0.55.0": true, "0.56.1": true, MaxTested: true,
+		"0.57.1": false, "0.100.0": false, "1.0.0": false,
 	} {
 		if got := Tested(v); got != want {
 			t.Errorf("Tested(%s) = %v, want %v", v, got, want)
